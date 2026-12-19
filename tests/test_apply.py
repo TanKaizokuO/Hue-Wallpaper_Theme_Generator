@@ -908,3 +908,41 @@ def test_interrupted_undo_recovers_plugin_removals(
     assert set(fake_home.rglob("*")) == before_paths
     assert target.is_symlink() == (mode == "replace")
     assert set(engine._state()["plugins"]) == {first.id, second.id}
+
+
+@pytest.mark.parametrize(
+    "original",
+    [
+        b"a = 1\r\nb = 2\r\n",
+        b"a = 1\r\nb = 2",
+        b"# note\r\nfont=x\r\n\r\n# about it\r\n[urgency=high]\r\ncolor=#fff\r\n",
+    ],
+)
+def test_crlf_files_get_crlf_markers_and_restore_byte_exactly(
+    theme, plugin_factory, fake_home, original
+):
+    target = fake_home / "crlf.conf"
+    target.write_bytes(original)
+    plugin = plugin_factory(hooks=[Hook(str(target), "include={output_abs}", position="end")])
+    apply_plugin(theme, plugin)
+    applied = target.read_bytes()
+    assert b"\r\n# >>> hue >>>\r\n" in applied or applied.startswith(b"# >>> hue >>>\r\n")
+    assert applied.count(b"\n") == applied.count(b"\r\n")
+    assert apply_plugin(theme, plugin).diff == ""
+    assert target.read_bytes() == applied
+    engine.restore()
+    assert target.read_bytes() == original
+
+
+def test_mako_style_include_sits_above_the_section_comment(theme, plugin_factory, fake_home):
+    target = fake_home / "mako.conf"
+    original = b"font=x\r\n\r\n# urgent ones\r\n[urgency=high]\r\ncolor=#fff\r\n"
+    target.write_bytes(original)
+    hook = Hook(str(target), "include={output_abs}", position="before_section")
+    plugin = plugin_factory(hooks=[hook])
+    apply_plugin(theme, plugin)
+    applied = target.read_bytes()
+    assert applied.index(b"include=") < applied.index(b"# urgent ones")
+    assert applied.index(b"# <<< hue <<<\r\n# urgent ones\r\n[urgency=high]") > 0
+    engine.restore()
+    assert target.read_bytes() == original

@@ -307,8 +307,9 @@ def _remove_hook_block(data: bytes, span: tuple[int, int], record: dict) -> byte
             anchor = _encode(_managed(Path(record["backup"])).read_bytes())
         # Only remove our newline when its original prefix is still
         # immediately adjacent. A user's new line must remain intact.
-        if anchor and data[:start].endswith(_decode(anchor) + b"\n"):
-            start -= 1
+        eol = b"\r\n" if record.get("eol") == "\r\n" else b"\n"
+        if anchor and data[:start].endswith(_decode(anchor) + eol):
+            start -= len(eol)
     return data[:start] + data[finish:]
 
 
@@ -479,10 +480,11 @@ def _plan_hook(plugin: Plugin, hook, records: dict, timestamp: str) -> _HookPlan
         hook,
         lambda line: line.format(output=paths.contract(output), output_abs=str(output)),
     )
-    block = begin + b"\n" + insertion.line.encode() + b"\n" + end + b"\n"
+    eol = insertion.eol.encode()
+    block = begin + eol + insertion.line.encode() + eol + end + eol
     prefix = cleaned[: insertion.offset]
     separator = bool(prefix and not prefix.endswith(b"\n"))
-    after = prefix + (b"\n" if separator else b"") + block + cleaned[insertion.offset :]
+    after = prefix + (eol if separator else b"") + block + cleaned[insertion.offset :]
     if separator:
         record["separator_anchor"] = _encode(prefix)
     else:
@@ -491,8 +493,9 @@ def _plan_hook(plugin: Plugin, hook, records: dict, timestamp: str) -> _HookPlan
         begin=begin.decode(),
         end=end.decode(),
         block=_encode(block),
-        inserted=_encode((b"\n" if separator else b"") + block),
+        inserted=_encode((eol if separator else b"") + block),
         separator=separator,
+        eol=insertion.eol,
     )
     return _HookPlan(
         target,

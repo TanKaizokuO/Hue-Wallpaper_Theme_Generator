@@ -240,12 +240,32 @@ def test_matching_ignores_existing_hue_blocks_and_preserves_byte_offsets():
     )
     data = (
         b"# >>> hue >>>\nanchor\nconflict\nwarning\n[hidden]\n# <<< hue <<<\n"
-        b"# caf\xc3\xa9\n[visible]\n"
+        b"# caf\xc3\xa9\n\n[visible]\n"
     )
     insertion = plan_insertion(data, hook, str)
     assert insertion.offset == data.index(b"[visible]")
     assert insertion.line == "fallback"
     assert insertion.warnings == []
+
+
+def test_before_section_include_stays_above_the_sections_leading_comments():
+    _, hook = bundled("mako")
+    data = b"font=x\n\n# urgent ones\n; really\n[urgency=high]\ntext-color=#fff\n"
+    insertion = plan_insertion(data, hook, str)
+    assert insertion.offset == data.index(b"# urgent")
+    # A blank line detaches the comment from the header.
+    data = b"font=x\n# general note\n\n[urgency=high]\n"
+    assert plan_insertion(data, hook, str).offset == data.index(b"[urgency")
+    # A comment at the very top does not move the offset past the start of the file.
+    data = b"# only comment\n[urgency=high]\n"
+    assert plan_insertion(data, hook, str).offset == 0
+
+
+def test_insertion_reports_the_files_line_ending():
+    _, hook = bundled("mako")
+    assert plan_insertion(b"a=1\r\n[x]\r\n", hook, str).eol == "\r\n"
+    assert plan_insertion(b"a=1\n[x]\r\n", hook, str).eol == "\n"
+    assert plan_insertion(b"no newline", hook, str).eol == "\n"
 
 
 def test_placement_rules_are_ordered_and_end_at_line_boundary():

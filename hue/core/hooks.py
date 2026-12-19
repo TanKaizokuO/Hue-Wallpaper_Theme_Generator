@@ -1,9 +1,10 @@
 """Pure include placement and injected command checks.
 
 Insertion.offset is a byte offset in the supplied data, at a line boundary (EOF
-also counts). The caller wraps Insertion.line in its marker block, ending the
-block with LF. If data[:offset] is nonempty and does not end in LF, prepend one
-LF to the block and track that owned separator for exact restoration. No other
+also counts). The caller wraps Insertion.line in its marker block, ending each
+line with Insertion.eol (CRLF when the target's first line ends in CRLF, else LF).
+If data[:offset] is nonempty and does not end in LF, prepend one eol to the block
+and track that owned separator for exact restoration. No other
 newlines are needed. Remove a tracked old block and its owned separator before
 planning to relocate an existing hook; match checks ignore marker blocks, string
 values and comments. TOML targets are recognized by their .toml suffix; other
@@ -30,6 +31,7 @@ class Insertion:
     offset: int
     line: str
     warnings: list[str]
+    eol: str = "\n"
 
 
 def _matching_text(text: str, hook: Hook) -> str:
@@ -127,6 +129,16 @@ def _outside(data: bytes, hook: Hook) -> tuple[str, list[tuple[int, int]]]:
     return text[:start] + text[finish:], spans
 
 
+def _above_comments(raw: str, offset: int) -> int:
+    """Move a section-start offset above the comment lines that directly introduce it."""
+    while offset > 0:
+        start = raw.rfind("\n", 0, offset - 1) + 1
+        if raw[start:offset].lstrip()[:1] not in ("#", ";"):
+            break
+        offset = start
+    return offset
+
+
 def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> Insertion:
     """Choose the first matching placement rule, then fall back to position/line.
 
@@ -149,6 +161,9 @@ def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> I
     ]
     selected = hook.line
     offset = None
+    raw = data.decode("utf-8", "surrogateescape")
+    for start, finish in spans[:1]:
+        raw = raw[:start] + raw[finish:]
     for rule in hook.place:
         match = re.search(rule.after, text, re.MULTILINE)
         if match is None:
@@ -166,7 +181,7 @@ def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> I
             offset = 0
         elif hook.position == "before_section":
             section = re.search(r"^[ \t]*\[", text, re.MULTILINE)
-            offset = section.start() if section else len(text)
+            offset = _above_comments(raw, section.start()) if section else len(text)
         else:
             offset = len(text)
     # Map the visible character boundary back to the original byte boundary.
@@ -176,7 +191,9 @@ def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> I
             original_offset += finish - start
     original_text = data.decode("utf-8", "surrogateescape")
     byte_offset = len(original_text[:original_offset].encode("utf-8", "surrogateescape"))
-    return Insertion(byte_offset, line_for(selected), warnings)
+    newline = data.find(b"\n")
+    eol = "\r\n" if newline > 0 and data[newline - 1 : newline] == b"\r" else "\n"
+    return Insertion(byte_offset, line_for(selected), warnings, eol)
 
 
 def check_requirement(hook: Hook, runner: Callable[[str, float], tuple[int, str]]) -> str | None:
