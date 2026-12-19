@@ -1,4 +1,5 @@
 """Load, discover and detect declarative application plugins."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -41,7 +42,6 @@ class HookRequirement:
     command: str
     min_version: str
     message: str
-
 
 
 @dataclass
@@ -150,8 +150,10 @@ def load_plugin(directory) -> Plugin:
         if type(tier) is not int or tier not in (1, 2, 3):
             raise ValueError("tier must be 1, 2 or 3")
         detect_data = data.get("detect", {})
-        detect = Detect(_strings(detect_data.get("binaries", []), "detect.binaries"),
-                        _strings(detect_data.get("configs", []), "detect.configs"))
+        detect = Detect(
+            _strings(detect_data.get("binaries", []), "detect.binaries"),
+            _strings(detect_data.get("configs", []), "detect.configs"),
+        )
         output = _string(data["output"]["path"], "output.path")
         hook_data = data.get("hook", [])
         if isinstance(hook_data, dict):
@@ -203,7 +205,11 @@ def load_plugin(directory) -> Plugin:
             _string(getattr(reload, key), f"reload.{key}", optional=True)
         if not isinstance(reload.note, str):
             raise ValueError("reload.note must be a string")
-        if isinstance(reload.timeout, bool) or not isinstance(reload.timeout, (int, float)) or reload.timeout <= 0:
+        if (
+            isinstance(reload.timeout, bool)
+            or not isinstance(reload.timeout, (int, float))
+            or reload.timeout <= 0
+        ):
             raise ValueError("reload.timeout must be a positive number")
         warning = _string(data.get("warning"), "warning", optional=True)
         return Plugin(ident, name, tier, root, detect, output, hooks, reload, warning)

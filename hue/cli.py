@@ -1,4 +1,5 @@
 """Command-line interface for hue."""
+
 from __future__ import annotations
 
 import argparse
@@ -36,7 +37,9 @@ def _parser() -> argparse.ArgumentParser:
     restore = commands.add_parser("restore", help="restore original configurations")
     restore.add_argument("plugins", nargs="*")
     listing = commands.add_parser("list", help="list themes or plugins")
-    listing.add_argument("kind", nargs="?", choices=("themes", "plugins", "detected"), default="themes")
+    listing.add_argument(
+        "kind", nargs="?", choices=("themes", "plugins", "detected"), default="themes"
+    )
     doctor = commands.add_parser("doctor", help="inspect plugin health")
     doctor.add_argument("--reload", action="store_true", help="test plugin reload commands")
     return parser
@@ -55,13 +58,15 @@ def _preview(theme: palette.Theme) -> None:
     ]:
         swatch = ""
         if use_color:
-            r, g, b = (int(value[i:i + 2], 16) for i in (1, 3, 5))
+            r, g, b = (int(value[i : i + 2], 16) for i in (1, 3, 5))
             swatch = f"\x1b[48;2;{r};{g};{b}m  \x1b[0m "
         print(f"{key:<16} {swatch}{value}")
     print("\nPair                             Ratio  Required  Result")
     for check in palette.contrast_report(theme):
         pair = f"{check.fg} / {check.bg}"
-        print(f"{pair:<32} {check.ratio:>5.2f}  {check.required:>8.2f}  {'PASS' if check.ok else 'FAIL'}")
+        print(
+            f"{pair:<32} {check.ratio:>5.2f}  {check.required:>8.2f}  {'PASS' if check.ok else 'FAIL'}"
+        )
 
 
 def _list(kind: str) -> None:
@@ -98,16 +103,22 @@ def main(argv: list[str] | None = None) -> int:
         args = _parser().parse_args(argv)
         if args.command == "generate":
             apply_core.ensure_safe()
-            theme = extract.extract(args.image, mode=args.mode, name=args.name, vibrancy=args.vibrancy)
+            theme = extract.extract(
+                args.image, mode=args.mode, name=args.name, vibrancy=args.vibrancy
+            )
             print(palette.save_theme(theme))
         elif args.command == "preview":
             _preview(palette.load_theme(args.theme))
         elif args.command == "apply":
             apply_core.ensure_safe()
-            only = [item.strip() for item in args.only.split(",")] if args.only is not None else None
+            only = (
+                [item.strip() for item in args.only.split(",")] if args.only is not None else None
+            )
             if only is not None and any(not item for item in only):
                 raise ValueError("--only requires comma-separated plugin ids")
-            result = apply_core.apply(palette.load_theme(args.theme), only=only, dry_run=args.dry_run)
+            result = apply_core.apply(
+                palette.load_theme(args.theme), only=only, dry_run=args.dry_run
+            )
             if args.dry_run and result.diff:
                 print(result.diff, end="" if result.diff.endswith("\n") else "\n")
             _results(result.results)
@@ -132,7 +143,14 @@ def main(argv: list[str] | None = None) -> int:
     except (apply_core.ApplyAborted, render.RenderError) as exc:
         print(f"hue: error: {exc}", file=sys.stderr)
         return 3
-    except (palette.ThemeError, ValueError, plugins.PluginError, extract.ExtractError,
-            FileNotFoundError, apply_core.NothingToUndo, PermissionError) as exc:
+    except (
+        palette.ThemeError,
+        ValueError,
+        plugins.PluginError,
+        extract.ExtractError,
+        FileNotFoundError,
+        apply_core.NothingToUndo,
+        PermissionError,
+    ) as exc:
         print(f"hue: error: {exc}", file=sys.stderr)
         return 1

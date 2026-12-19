@@ -3,8 +3,15 @@ import copy
 import pytest
 
 from hue.core.color import to_hsl
-from hue.core.palette import (Theme, ThemeError, contrast_report, enforce_contrast,
-                              list_themes, load_theme, save_theme)
+from hue.core.palette import (
+    Theme,
+    ThemeError,
+    contrast_report,
+    enforce_contrast,
+    list_themes,
+    load_theme,
+    save_theme,
+)
 
 
 def test_round_trip(theme_dict):

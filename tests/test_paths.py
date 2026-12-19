@@ -5,7 +5,9 @@ from hue.core.config import Config, load_config, save_config
 from hue.core.palette import load_theme, save_theme
 
 
-@pytest.mark.parametrize("kind,variable", [("theme", "XDG_DATA_HOME"), ("config", "XDG_CONFIG_HOME")])
+@pytest.mark.parametrize(
+    "kind,variable", [("theme", "XDG_DATA_HOME"), ("config", "XDG_CONFIG_HOME")]
+)
 def test_save_rejects_external_xdg_directory(kind, variable, theme, tmp_path, monkeypatch):
     outside = tmp_path / "outside"
     monkeypatch.setenv(variable, str(outside))
@@ -16,9 +18,13 @@ def test_save_rejects_external_xdg_directory(kind, variable, theme, tmp_path, mo
     assert not outside.exists()
 
 
-@pytest.mark.parametrize("kind,variable", [("theme", "XDG_DATA_HOME"), ("config", "XDG_CONFIG_HOME")])
+@pytest.mark.parametrize(
+    "kind,variable", [("theme", "XDG_DATA_HOME"), ("config", "XDG_CONFIG_HOME")]
+)
 @pytest.mark.parametrize("target_exists", [True, False])
-def test_save_rejects_symlinked_parent_outside_home(kind, variable, target_exists, theme, fake_home, tmp_path, monkeypatch):
+def test_save_rejects_symlinked_parent_outside_home(
+    kind, variable, target_exists, theme, fake_home, tmp_path, monkeypatch
+):
     outside = tmp_path / "outside"
     if target_exists:
         outside.mkdir()

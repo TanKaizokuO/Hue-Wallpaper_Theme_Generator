@@ -24,5 +24,7 @@ def test_bundled_plugin_golden(plugin_dir, theme):
         golden.parent.mkdir(parents=True, exist_ok=True)
         golden.write_text(actual, encoding="utf-8")
         return
-    assert golden.is_file(), f"Missing {golden}; run with HUE_UPDATE_GOLDEN=1 to generate golden files"
+    assert golden.is_file(), (
+        f"Missing {golden}; run with HUE_UPDATE_GOLDEN=1 to generate golden files"
+    )
     assert actual == golden.read_text(encoding="utf-8")

@@ -1,4 +1,5 @@
 """Strict Jinja rendering and colour filters for plugin templates."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -25,19 +26,33 @@ def _rgba(value: str, alpha) -> str:
 
 
 def make_env(search_path: Path) -> Environment:
-    env = Environment(loader=FileSystemLoader(str(search_path)), undefined=StrictUndefined,
-                      keep_trailing_newline=True, autoescape=False)
-    env.filters.update(hex=normalize_hex, rgb=_rgb, rgba=_rgba,
-                       strip_hash=lambda value: normalize_hex(value)[1:],
-                       lighten=lighten, darken=darken)
+    env = Environment(
+        loader=FileSystemLoader(str(search_path)),
+        undefined=StrictUndefined,
+        keep_trailing_newline=True,
+        autoescape=False,
+    )
+    env.filters.update(
+        hex=normalize_hex,
+        rgb=_rgb,
+        rgba=_rgba,
+        strip_hash=lambda value: normalize_hex(value)[1:],
+        lighten=lighten,
+        darken=darken,
+    )
     return env
 
 
 def context(theme: Theme) -> dict:
     colors = {key: theme.colors[key] for key in COLOR_KEYS}
     colors["ansi"] = theme.ansi
-    result = {"name": theme.name, "mode": theme.mode, "wallpaper": theme.wallpaper,
-              "colors": colors, "ansi": theme.ansi}
+    result = {
+        "name": theme.name,
+        "mode": theme.mode,
+        "wallpaper": theme.wallpaper,
+        "colors": colors,
+        "ansi": theme.ansi,
+    }
     result.update({key: theme.colors[key] for key in COLOR_KEYS})
     result.update({f"color{i}": color for i, color in enumerate(theme.ansi)})
     return result

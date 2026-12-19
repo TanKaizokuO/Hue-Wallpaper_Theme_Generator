@@ -1,4 +1,5 @@
 """Theme schema, contrast checks, and persistent storage."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -11,7 +12,19 @@ import tempfile
 from . import paths
 from .color import contrast_ratio, from_hsl, normalize_hex, to_hsl
 
-COLOR_KEYS = ("background", "surface", "surface_alt", "foreground", "muted", "accent", "accent_fg", "border", "error", "warning", "success")
+COLOR_KEYS = (
+    "background",
+    "surface",
+    "surface_alt",
+    "foreground",
+    "muted",
+    "accent",
+    "accent_fg",
+    "border",
+    "error",
+    "warning",
+    "success",
+)
 SCHEMA_VERSION = 1
 
 
@@ -42,8 +55,13 @@ class Theme:
         return slugify(self.name)
 
     def to_dict(self) -> dict:
-        return {"schema": self.schema, "name": self.name, "mode": self.mode,
-                "wallpaper": self.wallpaper, "colors": {**self.colors, "ansi": list(self.ansi)}}
+        return {
+            "schema": self.schema,
+            "name": self.name,
+            "mode": self.mode,
+            "wallpaper": self.wallpaper,
+            "colors": {**self.colors, "ansi": list(self.ansi)},
+        }
 
     @classmethod
     def from_dict(cls, d: dict) -> Theme:
@@ -55,10 +73,14 @@ class Theme:
                 raise ThemeError("Theme colors must contain exactly the required keys and ansi")
             if not isinstance(raw["ansi"], list):
                 raise ThemeError("ANSI colors must be a list")
-            theme = cls(name=d["name"], mode=d["mode"],
-                        colors={key: normalize_hex(raw[key]) for key in COLOR_KEYS},
-                        ansi=[normalize_hex(c) for c in raw["ansi"]],
-                        wallpaper=d.get("wallpaper"), schema=d["schema"])
+            theme = cls(
+                name=d["name"],
+                mode=d["mode"],
+                colors={key: normalize_hex(raw[key]) for key in COLOR_KEYS},
+                ansi=[normalize_hex(c) for c in raw["ansi"]],
+                wallpaper=d.get("wallpaper"),
+                schema=d["schema"],
+            )
             validate(theme)
             return theme
         except (KeyError, TypeError, ValueError) as exc:
@@ -111,7 +133,9 @@ def contrast_report(theme: Theme) -> list[ContrastCheck]:
 
 def enforce_contrast(theme: Theme) -> Theme:
     validate(theme)
-    result = Theme(theme.name, theme.mode, dict(theme.colors), list(theme.ansi), theme.wallpaper, theme.schema)
+    result = Theme(
+        theme.name, theme.mode, dict(theme.colors), list(theme.ansi), theme.wallpaper, theme.schema
+    )
     for fg in ("foreground", "muted", *(f"ansi[{i}]" for i in range(1, 7))):
         checks = [c for c in contrast_report(result) if c.fg == fg]
         if all(c.ok for c in checks):
@@ -123,7 +147,9 @@ def enforce_contrast(theme: Theme) -> Theme:
         for step in range(1, 1025):
             for direction in (-1, 1):
                 candidate = from_hsl(hue, saturation, lightness + direction * step / 1024)
-                if all(contrast_ratio(candidate, result.colors[c.bg]) >= c.required for c in checks):
+                if all(
+                    contrast_ratio(candidate, result.colors[c.bg]) >= c.required for c in checks
+                ):
                     value = candidate
                     break
             if value is not None:
@@ -145,7 +171,9 @@ def save_theme(theme: Theme) -> str:
     directory.mkdir(parents=True, exist_ok=True)
     temp_name = None
     try:
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=directory, delete=False) as file:
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", dir=directory, delete=False
+        ) as file:
             temp_name = file.name
             json.dump(theme.to_dict(), file, indent=2, ensure_ascii=False)
             file.write("\n")

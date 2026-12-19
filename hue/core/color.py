@@ -1,4 +1,5 @@
 """Small, deterministic sRGB and HSL colour helpers."""
+
 from __future__ import annotations
 
 import colorsys
@@ -11,7 +12,7 @@ def hex_to_rgb(h: str) -> tuple[int, int, int]:
     value = h.removeprefix("#")
     if len(value) == 3:
         value = "".join(c * 2 for c in value)
-    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
+    return tuple(int(value[i : i + 2], 16) for i in (0, 2, 4))
 
 
 def rgb_to_hex(r: int, g: int, b: int) -> str:

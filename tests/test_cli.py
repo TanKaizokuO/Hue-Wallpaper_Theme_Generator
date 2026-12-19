@@ -1,4 +1,5 @@
 """CLI behaviour against isolated homes and a user-installed plugin."""
+
 import pytest
 from PIL import Image
 
@@ -16,7 +17,7 @@ def allow_mutation(monkeypatch):
 def user_plugin(fake_home):
     root = paths.user_plugins_dir() / "testapp"
     root.mkdir(parents=True)
-    (root / "manifest.toml").write_text('''\
+    (root / "manifest.toml").write_text("""\
 id = "testapp"
 name = "Test App"
 tier = 1
@@ -29,7 +30,7 @@ target = "$XDG_CONFIG_HOME/testapp/config"
 line = "include {output}"
 [reload]
 strategy = "none"
-''')
+""")
     (root / "template.j2").write_text("background={{ background }}\n")
     target = fake_home / ".config/testapp/config"
     target.parent.mkdir(parents=True)
@@ -61,10 +62,14 @@ def test_preview_no_color(theme, capsys, monkeypatch):
 def test_apply_dry_run_and_restore(theme, user_plugin, capsys, allow_mutation):
     palette.save_theme(theme)
     original = user_plugin.read_bytes()
-    before = {p.relative_to(paths.home()): p.read_bytes() for p in paths.home().rglob("*") if p.is_file()}
+    before = {
+        p.relative_to(paths.home()): p.read_bytes() for p in paths.home().rglob("*") if p.is_file()
+    }
     assert cli.main(["apply", theme.slug, "--only", "testapp", "--dry-run"]) == 0
     assert "testapp" in capsys.readouterr().out
-    after = {p.relative_to(paths.home()): p.read_bytes() for p in paths.home().rglob("*") if p.is_file()}
+    after = {
+        p.relative_to(paths.home()): p.read_bytes() for p in paths.home().rglob("*") if p.is_file()
+    }
     assert before == after
     assert cli.main(["apply", theme.slug, "--only", "testapp"]) == 0
     assert "testapp: ok" in capsys.readouterr().out
@@ -85,9 +90,14 @@ def test_apply_errors_and_partial(theme, capsys, monkeypatch, allow_mutation):
     monkeypatch.setattr(apply, "apply", abort)
     assert cli.main(["apply", theme.slug]) == 3
     assert "render failed" in capsys.readouterr().err
-    monkeypatch.setattr(apply, "apply", lambda *args, **kwargs: apply.ApplyResult(
-        theme=theme.slug, results=[apply.PluginResult(id="testapp", status="reload_failed", message="failed")]
-    ))
+    monkeypatch.setattr(
+        apply,
+        "apply",
+        lambda *args, **kwargs: apply.ApplyResult(
+            theme=theme.slug,
+            results=[apply.PluginResult(id="testapp", status="reload_failed", message="failed")],
+        ),
+    )
     assert cli.main(["apply", theme.slug]) == 2
     assert "testapp: reload_failed: failed" in capsys.readouterr().out
 
@@ -129,9 +139,12 @@ def test_configured_plugin_directory(user_plugin, fake_home, capsys):
     assert "testapp: detected yes" in output
     assert str(user_plugin) in output
 
+
 def test_doctor_reload_is_opt_in(monkeypatch, user_plugin, capsys, allow_mutation):
     calls = []
-    monkeypatch.setattr(apply, "reload_plugin", lambda plugin: (calls.append(plugin.id) or (True, "tested")))
+    monkeypatch.setattr(
+        apply, "reload_plugin", lambda plugin: calls.append(plugin.id) or (True, "tested")
+    )
     assert cli.main(["doctor", "--reload"]) == 0
     assert "testapp" in calls
     assert "reload: ok: tested" in capsys.readouterr().out

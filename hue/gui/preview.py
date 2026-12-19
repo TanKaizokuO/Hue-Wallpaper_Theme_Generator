@@ -33,9 +33,11 @@ class Preview(Gtk.Box):
     def set_theme(self, theme):
         self.theme = theme
         c = theme.colors
-        css = (f"box, entry {{ background: {c['surface']}; color: {c['foreground']}; }} "
-               f"button {{ background: {c['accent']}; color: {c['accent_fg']}; }} "
-               f"checkbutton {{ color: {c['foreground']}; }}")
+        css = (
+            f"box, entry {{ background: {c['surface']}; color: {c['foreground']}; }} "
+            f"button {{ background: {c['accent']}; color: {c['accent_fg']}; }} "
+            f"checkbutton {{ color: {c['foreground']}; }}"
+        )
         self.provider.load_from_data(css.encode())
         self.area.queue_draw()
 
@@ -50,24 +52,24 @@ class Preview(Gtk.Box):
             cr.rectangle(x, y, w, h)
             cr.fill()
 
-        fill(c['border'], 0, 0, width, height)
-        fill(c['background'], 2, 2, width - 4, height - 4)
-        fill(c['surface'], 2, 2, width - 4, 30)
-        fill(c['accent'], 14, 13, 8, 8)
-        cr.select_font_face('monospace')
+        fill(c["border"], 0, 0, width, height)
+        fill(c["background"], 2, 2, width - 4, height - 4)
+        fill(c["surface"], 2, 2, width - 4, 30)
+        fill(c["accent"], 14, 13, 8, 8)
+        cr.select_font_face("monospace")
         cr.set_font_size(13)
-        cr.set_source_rgb(*(v / 255 for v in hex_to_rgb(c['foreground'])))
+        cr.set_source_rgb(*(v / 255 for v in hex_to_rgb(c["foreground"])))
         cr.move_to(30, 22)
-        cr.show_text('hue  —  terminal preview')
+        cr.show_text("hue  —  terminal preview")
         cr.move_to(18, 62)
         cr.show_text('$ echo "Hello, colour"')
         cr.move_to(18, 86)
-        cr.show_text('Hello, colour')
+        cr.show_text("Hello, colour")
         for i, color in enumerate(self.theme.ansi):
             x = 18 + (i % 8) * max(20, (width - 36) / 8)
             y = 110 + (i // 8) * 25
             fill(color, x, y, max(15, (width - 52) / 8), 18)
-        fill(c['surface_alt'], 2, height - 28, width - 4, 26)
-        cr.set_source_rgb(*(v / 255 for v in hex_to_rgb(c['muted'])))
+        fill(c["surface_alt"], 2, height - 28, width - 4, 26)
+        cr.set_source_rgb(*(v / 255 for v in hex_to_rgb(c["muted"])))
         cr.move_to(14, height - 10)
-        cr.show_text('Applications                         hue')
+        cr.show_text("Applications                         hue")

@@ -110,7 +110,7 @@ def contract(path: Path) -> str:
     if s == h:
         return "~"
     if s.startswith(h + "/"):
-        return "~" + s[len(h):]
+        return "~" + s[len(h) :]
     return s
 
 

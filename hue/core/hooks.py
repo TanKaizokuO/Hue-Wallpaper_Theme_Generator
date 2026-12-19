@@ -10,6 +10,7 @@ values and comments. TOML targets are recognized by their .toml suffix; other
 targets use INI-style whole-line #/; comments. This module never writes files or
 runs real commands.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -40,13 +41,11 @@ def _matching_text(text: str, hook: Hook) -> str:
     """
     toml = hook.target.lower().endswith(".toml")
     suffix = f" {hook.comment_end}" if hook.comment_end else ""
-    markers = (f"{hook.comment} >>> hue >>>{suffix}",
-               f"{hook.comment} <<< hue <<<{suffix}")
+    markers = (f"{hook.comment} >>> hue >>>{suffix}", f"{hook.comment} <<< hue <<<{suffix}")
     masked = list(text)
 
     def hide(start: int, finish: int) -> None:
-        masked[start:finish] = [char if char in "\r\n" else " "
-                                for char in text[start:finish]]
+        masked[start:finish] = [char if char in "\r\n" else " " for char in text[start:finish]]
 
     index = line_start = depth = 0
     value = False
@@ -56,8 +55,9 @@ def _matching_text(text: str, hook: Hook) -> str:
             line_start = index + 1
             if depth == 0:
                 value = False
-        elif ((char == "#" and (toml or not text[line_start:index].strip()))
-              or (char == ";" and not toml and not text[line_start:index].strip())):
+        elif (char == "#" and (toml or not text[line_start:index].strip())) or (
+            char == ";" and not toml and not text[line_start:index].strip()
+        ):
             finish = text.find("\n", index)
             if finish < 0:
                 finish = len(text)
@@ -138,8 +138,9 @@ def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> I
     for pattern in hook.refuse_if:
         if re.search(pattern, text, re.MULTILINE):
             raise HookConflict(f"hook conflict: target matches refuse_if pattern {pattern!r}")
-    warnings = [rule.message for rule in hook.warn_if
-                if re.search(rule.pattern, text, re.MULTILINE)]
+    warnings = [
+        rule.message for rule in hook.warn_if if re.search(rule.pattern, text, re.MULTILINE)
+    ]
     selected = hook.line
     offset = None
     for rule in hook.place:
@@ -182,8 +183,9 @@ def check_requirement(hook: Hook, runner: Callable[[str, float], tuple[int, str]
     requirement = hook.requires
     if requirement is None:
         return None
-    warning = (f"could not verify hook requirement with {requirement.command!r}; "
-               f"{requirement.message}")
+    warning = (
+        f"could not verify hook requirement with {requirement.command!r}; {requirement.message}"
+    )
     try:
         code, output = runner(requirement.command, 5.0)
     except (OSError, subprocess.TimeoutExpired):

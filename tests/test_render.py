@@ -18,8 +18,7 @@ def test_filters_exact_output(tmp_path):
         '{{ "#ffffff" | darken(20) }}\n'
     )
     assert template.render() == (
-        "#aabbcc|rgb(170, 187, 204)|rgba(170, 187, 204, 0.5)|aabbcc|"
-        "#333333|#cccccc\n"
+        "#aabbcc|rgb(170, 187, 204)|rgba(170, 187, 204, 0.5)|aabbcc|#333333|#cccccc\n"
     )
     assert env.autoescape is False
 
