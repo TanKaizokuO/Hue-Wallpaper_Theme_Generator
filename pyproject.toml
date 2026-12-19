@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hue-theme"
-version = "0.1.0"
+version = "0.1.1"
 description = "Turn a wallpaper into a colour theme and apply it to your Linux apps, with live reload and clean undo."
 readme = "README.md"
 requires-python = ">=3.11"

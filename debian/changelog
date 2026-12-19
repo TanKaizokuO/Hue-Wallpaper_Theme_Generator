@@ -1,3 +1,13 @@
+hue-theme (0.1.1) unstable; urgency=medium
+
+  * Skip apps whose installed version cannot take hue's include line.
+  * Keep dark and light themes of one image, and keep CRLF line endings.
+  * Print one error line when GTK 4 or libadwaita is missing for hue-gui.
+  * Remove the AUR packaging and point URLs at the current repository name.
+  * Run lint, type checks, GUI tests and a .deb install in CI.
+
+ -- TanKaizokuO <TanKaizokuO@users.noreply.github.com>  Sat, 19 Dec 2026 12:00:00 +0000
+
 hue-theme (0.1.0) unstable; urgency=medium
 
   * Initial release.
