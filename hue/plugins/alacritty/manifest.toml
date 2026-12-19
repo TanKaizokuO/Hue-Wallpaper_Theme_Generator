@@ -14,6 +14,7 @@ target = "$XDG_CONFIG_HOME/alacritty/alacritty.toml"
 line = 'general.import = ["{output}"]'
 position = "start"
 create_if_missing = true
+refuse_message = "your alacritty.toml already sets general.import, which conflicts with the import line hue would add; add hue's generated file to your import list by hand, run hue apply --only with the other apps, or add alacritty to disabled in ~/.config/hue/config.toml"
 refuse_if = [
   '''\A(?:(?!^[ \t]*\[)[^\n]*\n)*[ \t]*(?:(?:general|"general"|'general')[ \t]*\.[ \t]*)?(?:import|"import"|'import')[ \t]*=''',
   '''^[ \t]*\[[ \t]*(?:general|"general"|'general')[ \t]*\][^\n]*\n(?:(?!^[ \t]*\[)[^\n]*\n)*[ \t]*(?:import|"import"|'import')[ \t]*=''',

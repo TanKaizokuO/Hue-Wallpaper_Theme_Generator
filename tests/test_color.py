@@ -1,7 +1,17 @@
 import pytest
 
-from hue.core.color import (contrast_ratio, darken, from_hsl, hex_to_rgb, lighten,
-                            mix, normalize_hex, relative_luminance, rgb_to_hex, to_hsl)
+from hue.core.color import (
+    contrast_ratio,
+    darken,
+    from_hsl,
+    hex_to_rgb,
+    lighten,
+    mix,
+    normalize_hex,
+    relative_luminance,
+    rgb_to_hex,
+    to_hsl,
+)
 
 
 def test_hex_and_hsl_round_trips():
@@ -18,8 +28,8 @@ def test_hex_and_hsl_round_trips():
 
 def test_contrast_and_operations():
     assert contrast_ratio("#000", "#fff") == pytest.approx(21)
-    assert contrast_ratio("#777", "#fff") == pytest.approx(4.478, abs=.001)
+    assert contrast_ratio("#777", "#fff") == pytest.approx(4.478, abs=0.001)
     assert relative_luminance("#fff") == pytest.approx(1)
     assert lighten("#000", 100) == "#ffffff"
     assert darken("#fff", 100) == "#000000"
-    assert mix("#000", "#fff", .5) == "#808080"
+    assert mix("#000", "#fff", 0.5) == "#808080"

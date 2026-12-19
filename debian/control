@@ -11,7 +11,7 @@ Build-Depends: debhelper-compat (= 13),
                python3-pil
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
-Homepage: https://github.com/TanKaizokuO/hue
+Homepage: https://github.com/TanKaizokuO/Hue-Wallpaper_Theme_Generator
 
 Package: hue-theme
 Architecture: all

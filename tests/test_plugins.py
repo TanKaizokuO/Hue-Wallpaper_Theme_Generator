@@ -6,8 +6,7 @@ from hue.core import paths
 from hue.core.config import Config, enabled, load_config, save_config
 from hue.core.plugins import PluginError, detected, discover, is_detected, load_plugin
 
-
-BASE = '''id = "{id}"
+BASE = """id = "{id}"
 name = "{name}"
 tier = {tier}
 [detect]
@@ -15,12 +14,12 @@ binaries = ["example-app"]
 configs = ["$XDG_CONFIG_HOME/example/config"]
 [output]
 path = "$XDG_CONFIG_HOME/hue/out/example.conf"
-'''
-HOOK = '''
+"""
+HOOK = """
 [hook]
 target = "$XDG_CONFIG_HOME/example/config"
 line = "include {output} {output_abs}"
-'''
+"""
 
 
 def make_plugin(root: Path, ident="example", tier=1, extra=HOOK, name=None):
@@ -37,7 +36,7 @@ def test_load_hook_table_and_array(tmp_path):
     assert len(plugin.hooks) == 1
     assert plugin.hooks[0].position == "end"
     assert plugin.hooks[0].mode == "include"
-    array = '''
+    array = """
 [[hook]]
 target = "~/one"
 line = "include {output}"
@@ -46,7 +45,7 @@ target = "~/two"
 line = "include {output_abs}"
 position = "start"
 mode = "replace"
-'''
+"""
     plugin = load_plugin(make_plugin(tmp_path / "array", extra=array))
     assert [hook.target for hook in plugin.hooks] == ["~/one", "~/two"]
     assert plugin.hooks[1].position == "start"
@@ -55,7 +54,9 @@ mode = "replace"
 
 
 def test_load_hook_placement_rules_and_requirement(tmp_path):
-    extra = HOOK + '''
+    extra = (
+        HOOK
+        + """
 position = "before_section"
 refuse_if = ['^import\\s*=']
 [[hook.place]]
@@ -68,7 +69,8 @@ message = "local colours override hue"
 command = "example --version"
 min_version = "1.9"
 message = "upgrade example"
-'''
+"""
+    )
     hook = load_plugin(make_plugin(tmp_path / "rules", extra=extra)).hooks[0]
     assert hook.position == "before_section"
     assert hook.refuse_if == [r"^import\s*="]
@@ -79,23 +81,26 @@ message = "upgrade example"
     assert hook.requires.min_version == "1.9"
 
 
-@pytest.mark.parametrize("extra", [
-    'refuse_if = ["["]\n',
-    'refuse_if = "import"\n',
-    'place = "invalid"\n',
-    'place = [1]\n',
-    '[[hook.place]]\nafter = "["\nline = "include"\n',
-    '[[hook.place]]\nafter = "ok"\nline = "{unknown}"\n',
-    '[[hook.place]]\nafter = "ok"\nline = 1\n',
-    '[[hook.place]]\nafter = "ok"\nline = "include"\nextra = true\n',
-    'warn_if = {}\n',
-    '[[hook.warn_if]]\npattern = "["\nmessage = "warning"\n',
-    '[[hook.warn_if]]\npattern = "ok"\nmessage = false\n',
-    '[hook.requires]\ncommand = "version"\nmin_version = "latest"\nmessage = "upgrade"\n',
-    '[hook.requires]\ncommand = "version"\nmin_version = 1.9\nmessage = "upgrade"\n',
-    '[hook.requires]\ncommand = ""\nmin_version = "1.9"\nmessage = "upgrade"\n',
-    '[hook.requires]\ncommand = "version"\nmin_version = "1.9"\n',
-])
+@pytest.mark.parametrize(
+    "extra",
+    [
+        'refuse_if = ["["]\n',
+        'refuse_if = "import"\n',
+        'place = "invalid"\n',
+        "place = [1]\n",
+        '[[hook.place]]\nafter = "["\nline = "include"\n',
+        '[[hook.place]]\nafter = "ok"\nline = "{unknown}"\n',
+        '[[hook.place]]\nafter = "ok"\nline = 1\n',
+        '[[hook.place]]\nafter = "ok"\nline = "include"\nextra = true\n',
+        "warn_if = {}\n",
+        '[[hook.warn_if]]\npattern = "["\nmessage = "warning"\n',
+        '[[hook.warn_if]]\npattern = "ok"\nmessage = false\n',
+        '[hook.requires]\ncommand = "version"\nmin_version = "latest"\nmessage = "upgrade"\n',
+        '[hook.requires]\ncommand = "version"\nmin_version = 1.9\nmessage = "upgrade"\n',
+        '[hook.requires]\ncommand = ""\nmin_version = "1.9"\nmessage = "upgrade"\n',
+        '[hook.requires]\ncommand = "version"\nmin_version = "1.9"\n',
+    ],
+)
 def test_invalid_hook_rules_fail_at_manifest_load(tmp_path, extra):
     with pytest.raises(PluginError):
         load_plugin(make_plugin(tmp_path / "bad", extra=HOOK + extra))
@@ -114,12 +119,16 @@ def test_missing_resources_and_invalid_toml(tmp_path):
         load_plugin(root)
 
 
-@pytest.mark.parametrize("tier,extra", [
-    (0, HOOK), (4, HOOK),
-    (1, HOOK + 'position = "middle"\n'),
-    (1, HOOK + 'mode = "merge"\n'),
-    (1, HOOK + '\n[reload]\nstrategy = "magic"\n'),
-])
+@pytest.mark.parametrize(
+    "tier,extra",
+    [
+        (0, HOOK),
+        (4, HOOK),
+        (1, HOOK + 'position = "middle"\n'),
+        (1, HOOK + 'mode = "merge"\n'),
+        (1, HOOK + '\n[reload]\nstrategy = "magic"\n'),
+    ],
+)
 def test_invalid_enums(tmp_path, tier, extra):
     with pytest.raises(PluginError):
         load_plugin(make_plugin(tmp_path / "bad", tier=tier, extra=extra))
@@ -168,15 +177,15 @@ def test_hook_format_and_markers(tmp_path, fake_home):
     hook.comment, hook.comment_end = "/*", "*/"
     assert plugin.begin_marker(hook) == "/* >>> hue >>> */"
     assert plugin.end_marker(hook) == "/* <<< hue <<< */"
-    assert plugin.preview_path is None
-    (plugin.root / "preview.svg").write_text("<svg/>")
-    assert plugin.preview_path == plugin.root / "preview.svg"
 
 
 def test_config_defaults_round_trip_and_filter():
     assert load_config() == Config()
-    cfg = Config(disabled=["a", 'quoted"id'], wallpaper_dirs=["~/Images", "a\\b", "new\nline"],
-                 plugin_dirs=["~/plugins", "é"])
+    cfg = Config(
+        disabled=["a", 'quoted"id'],
+        wallpaper_dirs=["~/Images", "a\\b", "new\nline"],
+        plugin_dirs=["~/plugins", "é"],
+    )
     save_config(cfg)
     assert paths.config_file().is_file()
     assert load_config() == cfg

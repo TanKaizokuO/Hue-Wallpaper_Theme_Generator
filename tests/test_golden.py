@@ -9,7 +9,6 @@ from hue.core.paths import bundled_plugins_dir
 from hue.core.plugins import load_plugin
 from hue.core.render import render
 
-
 PLUGIN_DIRS = sorted(path for path in bundled_plugins_dir().iterdir() if path.is_dir())
 GOLDEN_DIR = Path(__file__).parent / "golden"
 
@@ -24,5 +23,7 @@ def test_bundled_plugin_golden(plugin_dir, theme):
         golden.parent.mkdir(parents=True, exist_ok=True)
         golden.write_text(actual, encoding="utf-8")
         return
-    assert golden.is_file(), f"Missing {golden}; run with HUE_UPDATE_GOLDEN=1 to generate golden files"
+    assert golden.is_file(), (
+        f"Missing {golden}; run with HUE_UPDATE_GOLDEN=1 to generate golden files"
+    )
     assert actual == golden.read_text(encoding="utf-8")

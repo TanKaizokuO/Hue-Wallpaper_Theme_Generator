@@ -1,15 +1,12 @@
 """User configuration, stored as TOML under the XDG config directory."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
 import os
 import tempfile
-
-try:
-    import tomllib
-except ImportError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
+from dataclasses import dataclass, field
 
 from hue.core import paths
 
@@ -46,10 +43,14 @@ def save_config(cfg: Config) -> None:
         value = getattr(cfg, key)
         if not isinstance(value, list) or any(not isinstance(item, str) for item in value):
             raise ValueError(f"{key} must be an array of strings")
-        lines.append(f"{key} = [" + ", ".join(json.dumps(item, ensure_ascii=False) for item in value) + "]\n")
+        lines.append(
+            f"{key} = [" + ", ".join(json.dumps(item, ensure_ascii=False) for item in value) + "]\n"
+        )
     name = None
     try:
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as file:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, delete=False
+        ) as file:
             name = file.name
             file.writelines(lines)
         os.replace(name, path)

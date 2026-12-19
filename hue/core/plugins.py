@@ -1,15 +1,12 @@
 """Load, discover and detect declarative application plugins."""
+
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from pathlib import Path
 import re
 import shutil
-
-try:
-    import tomllib
-except ImportError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from hue.core import paths
 
@@ -41,7 +38,7 @@ class HookRequirement:
     command: str
     min_version: str
     message: str
-
+    strict: bool = False
 
 
 @dataclass
@@ -55,6 +52,7 @@ class Hook:
     comment_end: str = ""
     place: list[HookPlace] = field(default_factory=list)
     refuse_if: list[str] = field(default_factory=list)
+    refuse_message: str = ""
     warn_if: list[HookWarning] = field(default_factory=list)
     requires: HookRequirement | None = None
 
@@ -88,11 +86,6 @@ class Plugin:
     @property
     def template_path(self) -> Path:
         return self.root / "template.j2"
-
-    @property
-    def preview_path(self) -> Path | None:
-        path = self.root / "preview.svg"
-        return path if path.is_file() else None
 
     def hook_target(self, hook: Hook) -> Path:
         return paths.expand(hook.target)
@@ -150,8 +143,10 @@ def load_plugin(directory) -> Plugin:
         if type(tier) is not int or tier not in (1, 2, 3):
             raise ValueError("tier must be 1, 2 or 3")
         detect_data = data.get("detect", {})
-        detect = Detect(_strings(detect_data.get("binaries", []), "detect.binaries"),
-                        _strings(detect_data.get("configs", []), "detect.configs"))
+        detect = Detect(
+            _strings(detect_data.get("binaries", []), "detect.binaries"),
+            _strings(detect_data.get("configs", []), "detect.configs"),
+        )
         output = _string(data["output"]["path"], "output.path")
         hook_data = data.get("hook", [])
         if isinstance(hook_data, dict):
@@ -171,6 +166,8 @@ def load_plugin(directory) -> Plugin:
                 hook.requires = HookRequirement(**hook.requires)
                 _string(hook.requires.command, "hook.requires.command")
                 _string(hook.requires.message, "hook.requires.message")
+                if type(hook.requires.strict) is not bool:
+                    raise ValueError("hook.requires.strict must be a boolean")
                 version = _string(hook.requires.min_version, "hook.requires.min_version")
                 if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
                     raise ValueError("hook.requires.min_version must be a dotted numeric version")
@@ -190,11 +187,13 @@ def load_plugin(directory) -> Plugin:
                 _regex(rule.after, "hook.place.after")
                 _string(rule.line, "hook.place.line")
                 rule.line.format(output="output", output_abs="output_abs")
+            if not isinstance(hook.refuse_message, str):
+                raise ValueError("hook.refuse_message must be a string")
             for pattern in _strings(hook.refuse_if, "hook.refuse_if"):
                 _regex(pattern, "hook.refuse_if")
-            for rule in hook.warn_if:
-                _regex(rule.pattern, "hook.warn_if.pattern")
-                _string(rule.message, "hook.warn_if.message")
+            for warn_rule in hook.warn_if:
+                _regex(warn_rule.pattern, "hook.warn_if.pattern")
+                _string(warn_rule.message, "hook.warn_if.message")
             hooks.append(hook)
         reload = Reload(**data.get("reload", {}))
         if reload.strategy not in ("signal", "command", "restart", "none"):
@@ -203,7 +202,11 @@ def load_plugin(directory) -> Plugin:
             _string(getattr(reload, key), f"reload.{key}", optional=True)
         if not isinstance(reload.note, str):
             raise ValueError("reload.note must be a string")
-        if isinstance(reload.timeout, bool) or not isinstance(reload.timeout, (int, float)) or reload.timeout <= 0:
+        if (
+            isinstance(reload.timeout, bool)
+            or not isinstance(reload.timeout, (int, float))
+            or reload.timeout <= 0
+        ):
             raise ValueError("reload.timeout must be a positive number")
         warning = _string(data.get("warning"), "warning", optional=True)
         return Plugin(ident, name, tier, root, detect, output, hooks, reload, warning)

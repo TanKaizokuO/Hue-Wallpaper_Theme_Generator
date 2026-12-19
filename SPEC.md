@@ -1,6 +1,6 @@
 # hue — Specification
 
-> Status: draft v0.1 · 2026-11-13 · License: GPL-3.0
+> Status: v0.1.1 · 2026-12-19 · License: GPL-3.0 · v0.1.0 was tagged 2026-11-13; the checklist in §11 is ticked only where a command or test shows the result
 
 **hue** turns a wallpaper into a colour theme and *actually applies it* to the apps on any Linux desktop: it detects your configs, hooks in safely, reloads live, and undoes cleanly.
 
@@ -82,7 +82,6 @@ hue fills the gap: **detect → hook → reload → undo**, on any distro, with 
 plugins/kitty/
   manifest.toml
   template.j2
-  preview.svg        # optional, for the GUI preview
 ```
 
 ```toml
@@ -132,7 +131,7 @@ note     = "Running windows recolour immediately."
 6. Run reloads in parallel with a 5 s timeout each. A failed reload is a warning, not a rollback.
 7. Write a journal entry to `~/.local/state/hue/journal.jsonl`: theme, plugins, files touched, hooks added.
 
-**Undo (`hue undo`)** re-applies the previous journal entry's theme.
+**Undo (`hue undo`)** re-applies the previous journal entry's theme. Each plugin returns to the theme it had before the latest apply; a plugin that the latest apply themed for the first time is restored to its original file. With no earlier entry it exits 1.
 **Restore (`hue restore [plugin…]`)** removes hue's hook markers and outputs, restores `replace`-mode backups and reloads. The result must be byte-identical to the pre-hue state for `include`-mode plugins.
 
 **Safety invariants**
@@ -145,15 +144,23 @@ note     = "Running windows recolour immediately."
 
 ### CLI
 ```
-hue generate <image> [--mode dark|light] [--name N]   # → saves theme, prints slug
+hue generate <image> [--mode dark|light] [--name N] [--vibrancy material|vivid|muted]   # → saves theme, prints slug
 hue preview  <theme>                                   # terminal swatches + contrast report
 hue apply    <theme> [--only kitty,waybar] [--dry-run] # --dry-run prints a diff
 hue undo
 hue restore  [plugin…]
 hue list     [themes|plugins|detected]
-hue doctor                                             # detection, hook health, reload test
+hue doctor   [--reload]                                # detection, version requirements, hook health; --reload runs the reload commands
 ```
-Exit codes: 0 ok · 1 user error · 2 partial apply (some reloads failed) · 3 aborted, nothing changed.
+Exit codes: 0 ok · 1 user error · 2 partial apply (some reloads failed) · 3 aborted, nothing changed · 4 `--only` named a skipped plugin and the rest were applied.
+
+### Behaviour changes since v0.1.0
+- **Version requirements.** A hook may declare `requires` (`command`, `min_version`, `message`, `strict`). During apply and dry-run hue runs the command; a plugin whose app is too old is skipped, with its config and output untouched and a `skipped` result carrying the message. `strict = true` also skips when the version cannot be established. Bundled mako requires 1.9 (strict, because 1.8 has no `--version`). `--only` naming only skipped plugins exits 3 with nothing written; naming some exits 4 after applying the rest. `hue doctor` prints a `requirement:` line.
+- **Conflicts in words.** A hook's `refuse_if` match is reported with its `refuse_message` (a generic sentence if unset), never the raw regex.
+- **Dark and light of one image.** Generating the other mode of an image whose theme is saved keeps both and saves the new one as `<name>-light` or `<name>-dark`.
+- **Line endings.** CRLF files keep CRLF in hue's marker lines, and a `before_section` include goes above the section's leading comments.
+- **GUI without libadwaita.** `hue-gui` prints one error line and exits 1 instead of a traceback.
+- **Packaging.** The AUR files were removed; CI builds the `.deb`, installs it and runs it. The `.deb` has no `python3-materialyoucolor` and uses the Pillow fallback.
 
 ### GUI (GTK4 + libadwaita)
 - **Home:** wallpaper grid from `~/Pictures` and configured folders, plus drag-and-drop.
@@ -179,7 +186,7 @@ plugins/          bundled; users add more in ~/.local/share/hue/plugins/
 tests/
 ```
 
-- Python ≥ 3.11 and PyGObject. Dependencies: `jinja2`, `pillow`, `materialyoucolor`, `tomli` (on 3.10 only).
+- Python ≥ 3.11 and PyGObject. Dependencies: `jinja2`, `pillow`, `materialyoucolor`.
 - Paths follow XDG strictly. Config lives in `~/.config/hue/config.toml`.
 - Development: a `.venv` in the repo with `--system-site-packages` (for PyGObject).
 
@@ -188,22 +195,21 @@ tests/
 | Channel | Priority |
 |---|---|
 | `.deb` (Mint/Ubuntu/Debian), built in CI | v0.1 |
-| AUR `hue-theme` / `hue-theme-git` | v0.1 |
 | pipx (CLI; GUI if system PyGObject is present) | v0.1 |
 | Fedora COPR | v0.2 |
 | Flatpak | Deferred: the sandbox blocks `~/.config` writes and host reloads (would need `flatpak-spawn --host`) |
 
 ## 11. MVP (v0.1) acceptance criteria
 
-- [ ] `hue generate` on 20 sample wallpapers: every palette passes the §5 contrast floor.
-- [ ] On a fresh Sway + kitty + waybar + mako + GTK setup, `hue apply` recolours all of them without a logout.
-- [ ] Same on Hyprland.
-- [ ] `hue restore` leaves every touched file byte-identical to the original (tested with a fixture `$HOME`).
-- [ ] Applying the same theme twice produces an empty diff.
-- [ ] The GUI completes wallpaper → edit → apply → undo without errors.
-- [ ] Installs from the `.deb` on Linux Mint 22 and from the AUR.
-- [ ] The README has a demo GIF and a plugin-authoring guide.
-- [ ] Core test coverage ≥ 80%; every plugin has a golden-file render test.
+- [x] `hue generate` on 20 sample wallpapers: every palette passes the §5 contrast floor. *Evidence (2026-12-19): 41 images, dark and light, three vibrancy presets each (246 themes), every contrast check passed.*
+- [ ] On a fresh Sway + kitty + waybar + mako + GTK setup, `hue apply` recolours all of them without a logout. *Partly shown: a live Sway session took sway, waybar, kitty and foot without a logout and restored byte for byte. Not shown: mako (the installed 1.8 cannot take hue's include, so hue skips it) and GTK (not applied live).*
+- [ ] Same on Hyprland. *Not shown: no Hyprland session was available; the plugin is covered by unit and golden tests only.*
+- [x] `hue restore` leaves every touched file byte-identical to the original (tested with a fixture `$HOME`). *Evidence: `tests/test_e2e.py` applies every bundled plugin and restores byte for byte; a live apply and restore on a real Sway session also left all watched files and symlinks identical.*
+- [x] Applying the same theme twice produces an empty diff. *Evidence: a `--dry-run` after an apply printed no diff, and checksums were unchanged after a second apply (see docs/demo.md and the idempotence tests).*
+- [ ] The GUI completes wallpaper → edit → apply → undo without errors. *Not shown: the GUI has smoke tests under a virtual display and a demo GIF of choose, review and apply; no recorded run covers edit and undo.*
+- [ ] Installs from the `.deb` on Linux Mint 22. *Not shown: CI installs the `.deb` on Ubuntu with `apt` and runs `hue --version` and `hue list plugins`; Linux Mint 22 itself was not tried.*
+- [x] The README has a demo GIF and a plugin-authoring guide. *Evidence: `docs/demo.gif`, `docs/demo.md` and `docs/plugin-authoring.md` are linked from the README.*
+- [x] Core test coverage ≥ 80%; every plugin has a golden-file render test. *Evidence: see the coverage figure in the pull request; `tests/test_golden.py` renders all eight bundled plugins.*
 
 ## 12. Roadmap
 
@@ -215,7 +221,7 @@ tests/
 
 | Risk / question | Mitigation / decision needed |
 |---|---|
-| Name clash: "hue" is widely used (Philips Hue CLIs, PyPI) | Check PyPI, Debian and AUR availability. The package may need to be `hue-theme` with the binary still `hue`. |
+| Name clash: "hue" is widely used (Philips Hue CLIs, PyPI) | Check PyPI and Debian availability. The package may need to be `hue-theme` with the binary still `hue`. |
 | Apps without an include mechanism | `replace` mode plus backup plus warning, and a per-plugin `hook.mode` field. |
 | libadwaita ignores most custom CSS | Document it as "accent + surfaces only". Don't promise full GTK4 restyling. |
 | Reload signals differ by version (waybar example in §6) | Per-plugin `strategy` with a fallback, and `hue doctor` to test it. |

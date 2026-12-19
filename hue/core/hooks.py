@@ -1,21 +1,23 @@
 """Pure include placement and injected command checks.
 
 Insertion.offset is a byte offset in the supplied data, at a line boundary (EOF
-also counts). The caller wraps Insertion.line in its marker block, ending the
-block with LF. If data[:offset] is nonempty and does not end in LF, prepend one
-LF to the block and track that owned separator for exact restoration. No other
+also counts). The caller wraps Insertion.line in its marker block, ending each
+line with Insertion.eol (CRLF when the target's first line ends in CRLF, else LF).
+If data[:offset] is nonempty and does not end in LF, prepend one eol to the block
+and track that owned separator for exact restoration. No other
 newlines are needed. Remove a tracked old block and its owned separator before
 planning to relocate an existing hook; match checks ignore marker blocks, string
 values and comments. TOML targets are recognized by their .toml suffix; other
 targets use INI-style whole-line #/; comments. This module never writes files or
 runs real commands.
 """
+
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
 import subprocess
-from typing import Callable
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from hue.core.plugins import Hook, PluginError
 
@@ -29,6 +31,7 @@ class Insertion:
     offset: int
     line: str
     warnings: list[str]
+    eol: str = "\n"
 
 
 def _matching_text(text: str, hook: Hook) -> str:
@@ -40,13 +43,11 @@ def _matching_text(text: str, hook: Hook) -> str:
     """
     toml = hook.target.lower().endswith(".toml")
     suffix = f" {hook.comment_end}" if hook.comment_end else ""
-    markers = (f"{hook.comment} >>> hue >>>{suffix}",
-               f"{hook.comment} <<< hue <<<{suffix}")
+    markers = (f"{hook.comment} >>> hue >>>{suffix}", f"{hook.comment} <<< hue <<<{suffix}")
     masked = list(text)
 
     def hide(start: int, finish: int) -> None:
-        masked[start:finish] = [char if char in "\r\n" else " "
-                                for char in text[start:finish]]
+        masked[start:finish] = [char if char in "\r\n" else " " for char in text[start:finish]]
 
     index = line_start = depth = 0
     value = False
@@ -56,8 +57,9 @@ def _matching_text(text: str, hook: Hook) -> str:
             line_start = index + 1
             if depth == 0:
                 value = False
-        elif ((char == "#" and (toml or not text[line_start:index].strip()))
-              or (char == ";" and not toml and not text[line_start:index].strip())):
+        elif (char == "#" and (toml or not text[line_start:index].strip())) or (
+            char == ";" and not toml and not text[line_start:index].strip()
+        ):
             finish = text.find("\n", index)
             if finish < 0:
                 finish = len(text)
@@ -104,7 +106,7 @@ def _outside(data: bytes, hook: Hook) -> tuple[str, list[tuple[int, int]]]:
     suffix = f" {hook.comment_end}" if hook.comment_end else ""
     begin = f"{hook.comment} >>> hue >>>{suffix}"
     end = f"{hook.comment} <<< hue <<<{suffix}"
-    spans = []
+    spans: list[tuple[int, int]] = []
     start = None
     offset = 0
     for line in text.splitlines(keepends=True):
@@ -127,6 +129,16 @@ def _outside(data: bytes, hook: Hook) -> tuple[str, list[tuple[int, int]]]:
     return text[:start] + text[finish:], spans
 
 
+def _above_comments(raw: str, offset: int) -> int:
+    """Move a section-start offset above the comment lines that directly introduce it."""
+    while offset > 0:
+        start = raw.rfind("\n", 0, offset - 1) + 1
+        if raw[start:offset].lstrip()[:1] not in ("#", ";"):
+            break
+        offset = start
+    return offset
+
+
 def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> Insertion:
     """Choose the first matching placement rule, then fall back to position/line.
 
@@ -137,11 +149,21 @@ def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> I
     text, spans = _outside(data, hook)
     for pattern in hook.refuse_if:
         if re.search(pattern, text, re.MULTILINE):
-            raise HookConflict(f"hook conflict: target matches refuse_if pattern {pattern!r}")
-    warnings = [rule.message for rule in hook.warn_if
-                if re.search(rule.pattern, text, re.MULTILINE)]
+            raise HookConflict(
+                hook.refuse_message
+                or "the file already has a setting that conflicts with hue's include line, so "
+                "hue cannot add it without changing yours; edit that setting by hand, run "
+                "hue apply --only with the other apps, or add this app to disabled in "
+                "~/.config/hue/config.toml"
+            )
+    warnings = [
+        rule.message for rule in hook.warn_if if re.search(rule.pattern, text, re.MULTILINE)
+    ]
     selected = hook.line
     offset = None
+    raw = data.decode("utf-8", "surrogateescape")
+    for start, finish in spans[:1]:
+        raw = raw[:start] + raw[finish:]
     for rule in hook.place:
         match = re.search(rule.after, text, re.MULTILINE)
         if match is None:
@@ -159,7 +181,7 @@ def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> I
             offset = 0
         elif hook.position == "before_section":
             section = re.search(r"^[ \t]*\[", text, re.MULTILINE)
-            offset = section.start() if section else len(text)
+            offset = _above_comments(raw, section.start()) if section else len(text)
         else:
             offset = len(text)
     # Map the visible character boundary back to the original byte boundary.
@@ -169,30 +191,43 @@ def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> I
             original_offset += finish - start
     original_text = data.decode("utf-8", "surrogateescape")
     byte_offset = len(original_text[:original_offset].encode("utf-8", "surrogateescape"))
-    return Insertion(byte_offset, line_for(selected), warnings)
+    newline = data.find(b"\n")
+    eol = "\r\n" if newline > 0 and data[newline - 1 : newline] == b"\r" else "\n"
+    return Insertion(byte_offset, line_for(selected), warnings, eol)
 
 
 def check_requirement(hook: Hook, runner: Callable[[str, float], tuple[int, str]]) -> str | None:
-    """Raise for a known unsupported version; return a warning if unknown.
+    """Raise for an unsupported version; return a warning if it cannot be told.
 
     The injected runner receives (command, 5.0 seconds). No requirement means
     no invocation. A nonzero exit, missing binary, timeout or unparseable output
-    is inconclusive and permits apply with a visible warning.
+    is inconclusive: it permits apply with a visible warning, unless the
+    requirement is strict (the app only prints a version from the supported
+    release on), where an unestablished version counts as unsupported.
     """
     requirement = hook.requires
     if requirement is None:
         return None
-    warning = (f"could not verify hook requirement with {requirement.command!r}; "
-               f"{requirement.message}")
+
+    def inconclusive() -> str:
+        if requirement.strict:
+            raise HookConflict(
+                f"{requirement.message} (the installed version could not be established "
+                f"with {requirement.command!r})"
+            )
+        return (
+            f"could not verify hook requirement with {requirement.command!r}; {requirement.message}"
+        )
+
     try:
         code, output = runner(requirement.command, 5.0)
     except (OSError, subprocess.TimeoutExpired):
-        return warning
+        return inconclusive()
     if code != 0:
-        return warning
+        return inconclusive()
     match = re.search(r"(?<![\w.])v?([0-9]+(?:\.[0-9]+)+)(?![\d.])", output)
     if match is None:
-        return warning
+        return inconclusive()
     actual = tuple(int(part) for part in match.group(1).split("."))
     minimum = tuple(int(part) for part in requirement.min_version.split("."))
     width = max(len(actual), len(minimum))

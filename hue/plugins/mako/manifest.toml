@@ -18,7 +18,9 @@ create_if_missing = true
 [hook.requires]
 command = "mako --version"
 min_version = "1.9"
-message = "mako 1.9 or newer is required for include=; upgrade mako, or add \"mako\" to disabled in ~/.config/hue/config.toml (or use --only) to theme the other apps."
+# mako before 1.9 has no --version, so a failing check means too old.
+strict = true
+message = "mako 1.9 or newer is required for include=; upgrade mako, or add \"mako\" to disabled in ~/.config/hue/config.toml to stop seeing this."
 
 [reload]
 strategy = "command"
