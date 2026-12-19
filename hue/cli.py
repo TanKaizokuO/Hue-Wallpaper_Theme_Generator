@@ -91,6 +91,12 @@ def _list(kind: str) -> None:
 def _doctor(test_reload: bool) -> None:
     for plugin in apply_core.configured_plugins(config.load_config()).values():
         print(f"{plugin.id}: detected {'yes' if plugins.is_detected(plugin) else 'no'}")
+        if plugins.is_detected(plugin):
+            reason, notes = apply_core.requirement_status(plugin)
+            if reason:
+                print(f"  requirement: unsupported, apply will skip this plugin: {reason}")
+            for note in notes:
+                print(f"  requirement: {note}")
         for target, status in apply_core.hook_status(plugin).items():
             print(f"  {target}: {status}")
         if test_reload:

@@ -54,10 +54,14 @@ class ApplyResult:
     results: list[PluginResult]
     diff: str = ""
     dry_run: bool = False
+    requested_skipped: bool = False
 
     @property
     def exit_code(self) -> int:
-        return 2 if any(r.status == "reload_failed" for r in self.results) else 0
+        if any(r.status == "reload_failed" for r in self.results):
+            return 2
+        # A plugin the caller named with --only was skipped as unsupported.
+        return 4 if self.requested_skipped else 0
 
 
 class ApplyAborted(Exception):
@@ -501,6 +505,39 @@ def _plan_hook(plugin: Plugin, hook, records: dict, timestamp: str) -> _HookPlan
     )
 
 
+def requirement_status(
+    plugin: Plugin, runner: Runner | None = None
+) -> tuple[str | None, list[str]]:
+    """Check the installed-version requirements of a plugin's include hooks.
+
+    Returns (reason, warnings). A reason means the plugin must be skipped: the
+    installed app is too old (or, for strict requirements, its version cannot be
+    established), so writing its hook would break the app's configuration.
+    """
+    run = runner or _default_runner
+    notes: list[str] = []
+    for hook in plugin.hooks:
+        if hook.mode != "include":
+            continue
+        try:
+            warning = check_requirement(hook, run)
+        except HookConflict as exc:
+            return str(exc), notes
+        if warning:
+            notes.append(warning)
+    return None, notes
+
+
+def unsupported_plugins(plugins: dict[str, Plugin], runner: Runner | None = None) -> dict[str, str]:
+    """Map plugin id to the reason it would be skipped, for plugins that would be."""
+    reasons = {}
+    for id, plugin in plugins.items():
+        reason, _ = requirement_status(plugin, runner)
+        if reason:
+            reasons[id] = reason
+    return reasons
+
+
 def configured_plugins(cfg: Config) -> dict[str, Plugin]:
     """Bundled, user and config.toml ``plugin_dirs`` plugins (later dirs win)."""
     return discover(
@@ -545,11 +582,25 @@ def _apply(
         unknown = set(only) - available.keys()
         if unknown:
             raise ValueError(f"unknown plugin ids: {', '.join(sorted(unknown))}")
-    selected = [
+    candidates = [
         p
         for id, p in enabled(available, cfg).items()
         if (only is None or id in only) and is_detected(p)
     ]
+    # Skip, never abort, a plugin whose app is too old for its hook: other apps still get themed.
+    selected: list[Plugin] = []
+    skipped: list[PluginResult] = []
+    requirement_warnings: dict[str, list[str]] = {}
+    for plugin in candidates:
+        reason, notes = requirement_status(plugin, runner)
+        requirement_warnings[plugin.id] = notes
+        if reason:
+            message = f"configuration left untouched: {reason}"
+            skipped.append(PluginResult(plugin.id, "skipped", message))
+        else:
+            selected.append(plugin)
+    if only is not None and skipped and not selected and undo_target is None:
+        raise ApplyAborted("; ".join(f"{item.id}: {item.message}" for item in skipped))
     previous_state = _state()
     state = deepcopy(previous_state)
     for path in (
@@ -601,13 +652,9 @@ def _apply(
             stored["reload"] = asdict(plugin.reload)
             stored["theme_dict"] = plugin_theme.to_dict()
             plans[plugin.id] = []
-            warnings[plugin.id] = []
+            warnings[plugin.id] = list(requirement_warnings[plugin.id])
             for hook in plugin.hooks:
                 try:
-                    if hook.mode == "include":
-                        warning = check_requirement(hook, runner or _default_runner)
-                        if warning:
-                            warnings[plugin.id].append(warning)
                     plan = _plan_hook(plugin, hook, stored["targets"], timestamp)
                 except HookConflict as exc:
                     raise ApplyAborted(f"{plugin.id}: {plugin.hook_target(hook)}: {exc}") from exc
@@ -678,7 +725,13 @@ def _apply(
         )
         for p in selected
     ]
-    result = ApplyResult(theme.slug, results + restored_results, "".join(differences), dry_run)
+    result = ApplyResult(
+        theme.slug,
+        results + restored_results + skipped,
+        "".join(differences),
+        dry_run,
+        requested_skipped=only is not None and bool(skipped),
+    )
     if dry_run:
         return result
     # Preserve originals before replacing any output or target.
@@ -711,7 +764,9 @@ def _apply(
         _cleanup_dirs(state)
     _json_write(paths.hooks_state_path(), state)
     _pending_path().unlink()
-    _reload_all([*selected, *restored_reload], result.results, runner)
+    reloading = [*selected, *restored_reload]
+    # Skipped plugins sit at the end of the results and are never reloaded.
+    _reload_all(reloading, result.results[: len(reloading)], runner)
     _journal(
         theme,
         selected,

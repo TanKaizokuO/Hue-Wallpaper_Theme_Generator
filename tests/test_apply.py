@@ -626,8 +626,7 @@ def test_hook_conflict_aborts_all_plugins_before_writes(theme, plugin_factory, f
     assert set(fake_home.rglob("*")) == before_paths
 
 
-@pytest.mark.parametrize("dry_run", [False, True])
-def test_old_hook_requirement_aborts_before_writes(theme, plugin_factory, fake_home, dry_run):
+def old_app_setup(plugin_factory, fake_home):
     target = fake_home / "mako.conf"
     target.write_bytes(b"background-color=#112233")
     hook = Hook(
@@ -635,27 +634,94 @@ def test_old_hook_requirement_aborts_before_writes(theme, plugin_factory, fake_h
         "include={output_abs}",
         requires=HookRequirement("mako --version", "1.9", "mako 1.9 or newer is required"),
     )
-    plugin = plugin_factory(hooks=[hook])
-    good = plugin_factory("good")
     calls = []
 
     def runner(command, timeout):
         calls.append((command, timeout))
         return 0, "mako version 1.8.0"
 
-    before = {p: p.read_bytes() for p in fake_home.rglob("*") if p.is_file()}
-    before_paths = set(fake_home.rglob("*"))
-    with pytest.raises(engine.ApplyAborted, match=r"test: .*mako\.conf: mako 1\.9 or newer"):
+    return target, plugin_factory(hooks=[hook]), plugin_factory("good"), runner, calls
+
+
+def snapshot(fake_home):
+    return {p: p.read_bytes() for p in fake_home.rglob("*") if p.is_file()}, set(
+        fake_home.rglob("*")
+    )
+
+
+def test_old_app_is_skipped_dry_run_writes_nothing(theme, plugin_factory, fake_home):
+    target, plugin, good, runner, calls = old_app_setup(plugin_factory, fake_home)
+    before = snapshot(fake_home)
+    result = engine.apply(
+        theme,
+        plugins={p.id: p for p in (good, plugin)},
+        config=Config(),
+        dry_run=True,
+        runner=runner,
+    )
+    statuses = {r.id: r.status for r in result.results}
+    assert statuses == {"good": "ok", "test": "skipped"}
+    skipped = next(r for r in result.results if r.id == "test")
+    assert "mako 1.9 or newer is required" in skipped.message
+    assert "left untouched" in skipped.message
+    assert "mako.conf" not in result.diff
+    assert result.exit_code == 0
+    assert calls == [("mako --version", 5.0)]
+    assert snapshot(fake_home) == before
+
+
+def test_old_app_is_skipped_while_other_plugins_apply_undo_and_restore(
+    theme, plugin_factory, fake_home, monkeypatch
+):
+    target, plugin, good, runner, _ = old_app_setup(plugin_factory, fake_home)
+    plugins = {p.id: p for p in (good, plugin)}
+    monkeypatch.setattr(engine, "configured_plugins", lambda cfg: plugins)
+    before = snapshot(fake_home)
+    result = engine.apply(theme, plugins=plugins, config=Config(), runner=runner)
+    assert {r.id: r.status for r in result.results} == {"good": "ok", "test": "skipped"}
+    assert result.exit_code == 0
+    assert target.read_bytes() == b"background-color=#112233"
+    assert good.output_path.exists() and not plugin.output_path.exists()
+    # A second theme, then undo, still works after a partial apply.
+    other = replace(theme, name="Second", colors={**theme.colors, "background": "#123456"})
+    engine.apply(other, plugins=plugins, config=Config(), runner=runner)
+    assert engine.undo(runner=runner).theme == theme.slug
+    assert good.output_path.read_text() == theme.colors["background"] + "\n"
+    assert target.read_bytes() == b"background-color=#112233"
+    engine.restore()
+    after = snapshot(fake_home)[0]
+    assert {p: d for p, d in after.items() if p in before[0]} == before[0]
+    assert not good.output_path.exists()
+
+
+def test_only_naming_an_old_app_aborts_without_writes(theme, plugin_factory, fake_home):
+    target, plugin, good, runner, _ = old_app_setup(plugin_factory, fake_home)
+    before = snapshot(fake_home)
+    with pytest.raises(engine.ApplyAborted, match=r"test: .*mako 1\.9 or newer"):
         engine.apply(
             theme,
+            only=["test"],
             plugins={p.id: p for p in (good, plugin)},
             config=Config(),
-            dry_run=dry_run,
             runner=runner,
         )
-    assert calls == [("mako --version", 5.0)]
-    assert {p: p.read_bytes() for p in fake_home.rglob("*") if p.is_file()} == before
-    assert set(fake_home.rglob("*")) == before_paths
+    assert snapshot(fake_home) == before
+
+
+def test_only_with_an_old_app_among_others_applies_the_rest_and_exits_nonzero(
+    theme, plugin_factory, fake_home
+):
+    target, plugin, good, runner, _ = old_app_setup(plugin_factory, fake_home)
+    result = engine.apply(
+        theme,
+        only=["test", "good"],
+        plugins={p.id: p for p in (good, plugin)},
+        config=Config(),
+        runner=runner,
+    )
+    assert result.exit_code == 4
+    assert good.output_path.exists()
+    assert target.read_bytes() == b"background-color=#112233"
 
 
 @pytest.mark.parametrize("dry_run", [False, True])

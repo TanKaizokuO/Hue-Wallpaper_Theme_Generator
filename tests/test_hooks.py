@@ -16,6 +16,12 @@ def bundled(ident):
     return plugin, plugin.hooks[0]
 
 
+def lenient_mako():
+    """The bundled mako hook with the non-strict requirement behaviour of user plugins."""
+    _, hook = bundled("mako")
+    return replace(hook, requires=replace(hook.requires, strict=False))
+
+
 def place(data, hook):
     insertion = plan_insertion(data, hook, lambda line: line.format(output="/theme.toml"))
     prefix = data[: insertion.offset]
@@ -273,7 +279,7 @@ def test_requirement_accepts_supported_versions(output):
 
 @pytest.mark.parametrize("code,output", [(127, "not found"), (0, "unknown"), (1, "mako 1.8.0")])
 def test_requirement_warns_when_version_cannot_be_established(code, output):
-    _, hook = bundled("mako")
+    hook = lenient_mako()
     warning = check_requirement(hook, lambda command, timeout: (code, output))
     assert "could not verify" in warning
     assert "mako --version" in warning
@@ -281,12 +287,34 @@ def test_requirement_warns_when_version_cannot_be_established(code, output):
 
 @pytest.mark.parametrize("error", [FileNotFoundError("mako"), subprocess.TimeoutExpired("mako", 5)])
 def test_requirement_warns_on_runner_failure(error):
-    _, hook = bundled("mako")
+    hook = lenient_mako()
 
     def runner(command, timeout):
         raise error
 
     assert "could not verify" in check_requirement(hook, runner)
+
+
+@pytest.mark.parametrize(
+    "code,output",
+    [(127, "not found"), (0, "unknown"), (1, "mako: unrecognized option '--version'")],
+)
+def test_bundled_mako_requirement_is_strict(code, output):
+    _, hook = bundled("mako")
+    assert hook.requires.strict
+    with pytest.raises(HookConflict, match=r"mako 1\.9 or newer.*could not be established"):
+        check_requirement(hook, lambda command, timeout: (code, output))
+
+
+@pytest.mark.parametrize("error", [FileNotFoundError("mako"), subprocess.TimeoutExpired("mako", 5)])
+def test_strict_requirement_treats_runner_failure_as_unsupported(error):
+    _, hook = bundled("mako")
+
+    def runner(command, timeout):
+        raise error
+
+    with pytest.raises(HookConflict, match="could not be established"):
+        check_requirement(hook, runner)
 
 
 def test_requirement_is_optional_and_zero_pads_versions():

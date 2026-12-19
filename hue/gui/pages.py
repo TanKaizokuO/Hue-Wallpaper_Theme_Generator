@@ -256,20 +256,29 @@ class ApplyWindow(Adw.Window):
         self.button.connect("clicked", self._apply)
         self.body.append(self.button)
         app.work(
-            lambda: plugins.detected(config.enabled(app.available_plugins(), app.config)),
+            self._detect,
             self._show_plugins,
         )
 
-    def _show_plugins(self, available):
+    def _detect(self):
+        found = plugins.detected(config.enabled(self.app.available_plugins(), self.app.config))
+        return found, apply.unsupported_plugins(found)
+
+    def _show_plugins(self, detection):
+        available, unsupported = detection
         self.available = available
         self.status.set_label(
             "Select applications to theme" if available else "No supported applications detected"
         )
         for plugin in available.values():
-            check = Gtk.CheckButton(label=plugin.name, active=True)
+            reason = unsupported.get(plugin.id)
+            check = Gtk.CheckButton(label=plugin.name, active=reason is None)
+            check.set_sensitive(reason is None)
             self.list.append(check)
             self.choices[plugin.id] = check
             warnings = []
+            if reason:
+                warnings.append(f"Will be skipped: {reason}")
             if plugin.warning:
                 warnings.append(plugin.warning)
             if any(hook.mode == "replace" for hook in plugin.hooks):
@@ -280,7 +289,7 @@ class ApplyWindow(Adw.Window):
                 )
                 label.add_css_class("warning")
                 self.list.append(label)
-        self.button.set_sensitive(bool(available))
+        self.button.set_sensitive(any(plugin_id not in unsupported for plugin_id in available))
 
     def _apply(self, _button):
         selected = [key for key, check in self.choices.items() if check.get_active()]

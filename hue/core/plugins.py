@@ -38,6 +38,7 @@ class HookRequirement:
     command: str
     min_version: str
     message: str
+    strict: bool = False
 
 
 @dataclass
@@ -169,6 +170,8 @@ def load_plugin(directory) -> Plugin:
                 hook.requires = HookRequirement(**hook.requires)
                 _string(hook.requires.command, "hook.requires.command")
                 _string(hook.requires.message, "hook.requires.message")
+                if type(hook.requires.strict) is not bool:
+                    raise ValueError("hook.requires.strict must be a boolean")
                 version = _string(hook.requires.min_version, "hook.requires.min_version")
                 if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
                     raise ValueError("hook.requires.min_version must be a dotted numeric version")

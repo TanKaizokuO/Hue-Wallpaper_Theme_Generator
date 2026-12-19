@@ -174,27 +174,37 @@ def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> I
 
 
 def check_requirement(hook: Hook, runner: Callable[[str, float], tuple[int, str]]) -> str | None:
-    """Raise for a known unsupported version; return a warning if unknown.
+    """Raise for an unsupported version; return a warning if it cannot be told.
 
     The injected runner receives (command, 5.0 seconds). No requirement means
     no invocation. A nonzero exit, missing binary, timeout or unparseable output
-    is inconclusive and permits apply with a visible warning.
+    is inconclusive: it permits apply with a visible warning, unless the
+    requirement is strict (the app only prints a version from the supported
+    release on), where an unestablished version counts as unsupported.
     """
     requirement = hook.requires
     if requirement is None:
         return None
-    warning = (
-        f"could not verify hook requirement with {requirement.command!r}; {requirement.message}"
-    )
+
+    def inconclusive() -> str:
+        if requirement.strict:
+            raise HookConflict(
+                f"{requirement.message} (the installed version could not be established "
+                f"with {requirement.command!r})"
+            )
+        return (
+            f"could not verify hook requirement with {requirement.command!r}; {requirement.message}"
+        )
+
     try:
         code, output = runner(requirement.command, 5.0)
     except (OSError, subprocess.TimeoutExpired):
-        return warning
+        return inconclusive()
     if code != 0:
-        return warning
+        return inconclusive()
     match = re.search(r"(?<![\w.])v?([0-9]+(?:\.[0-9]+)+)(?![\d.])", output)
     if match is None:
-        return warning
+        return inconclusive()
     actual = tuple(int(part) for part in match.group(1).split("."))
     minimum = tuple(int(part) for part in requirement.min_version.split("."))
     width = max(len(actual), len(minimum))
