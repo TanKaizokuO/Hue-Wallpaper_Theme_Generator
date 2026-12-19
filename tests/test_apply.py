@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-from pathlib import Path
 import shlex
 import sys
 import time
 import tomllib
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
-from hue.core import apply as engine, paths
+from hue.core import apply as engine
+from hue.core import paths
 from hue.core.config import Config
 from hue.core.plugins import Detect, Hook, HookRequirement, HookWarning, Plugin, Reload, load_plugin
 

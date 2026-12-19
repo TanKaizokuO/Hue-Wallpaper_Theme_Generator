@@ -9,7 +9,6 @@ from hue.core.paths import bundled_plugins_dir
 from hue.core.plugins import load_plugin
 from hue.core.render import render
 
-
 PLUGIN_DIRS = sorted(path for path in bundled_plugins_dir().iterdir() if path.is_dir())
 GOLDEN_DIR = Path(__file__).parent / "golden"
 

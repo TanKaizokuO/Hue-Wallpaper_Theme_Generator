@@ -6,7 +6,6 @@ from hue.core import paths
 from hue.core.config import Config, enabled, load_config, save_config
 from hue.core.plugins import PluginError, detected, discover, is_detected, load_plugin
 
-
 BASE = """id = "{id}"
 name = "{name}"
 tier = {tier}

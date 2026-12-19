@@ -2,8 +2,8 @@ import builtins
 import random
 import time
 
-from PIL import Image
 import pytest
+from PIL import Image
 
 from hue.core.extract import ExtractError, extract, seed_color
 from hue.core.palette import contrast_report
