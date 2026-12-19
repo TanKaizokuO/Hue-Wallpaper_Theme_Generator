@@ -88,6 +88,7 @@ Use a single `[hook]` table, multiple `[[hook]]` tables for multiple targets sha
 | `comment_end` | Optional marker comment suffix, default empty; useful for block-comment syntaxes. |
 | `place` | Optional ordered array of `{after, line}` rules; first matching regex inserts its line immediately after the matched header's line, overriding `position` and `line`. |
 | `refuse_if` | Optional array of regexes; any match refuses apply before files are written. |
+| `refuse_message` | Optional sentence shown when `refuse_if` matches; a generic explanation is used when omitted. The regex itself is never printed. |
 | `warn_if` | Optional array of `{pattern, message}` rules; matching messages appear in the apply result. |
 | `requires` | Optional `{command, min_version, message, strict}` table; a known older version skips the plugin with `message`. `strict` (default `false`) also treats a version that cannot be established as too old. |
 

@@ -73,6 +73,19 @@ def test_alacritty_refuses_existing_import(data):
         place(data, hook)
 
 
+def test_conflict_messages_are_words_not_regexes():
+    _, hook = bundled("alacritty")
+    with pytest.raises(HookConflict) as raised:
+        place(b'import = ["user.toml"]\n', hook)
+    assert "general.import" in str(raised.value)
+    assert not any(token in str(raised.value) for token in ("(?:", "\\A", "[ \\t]"))
+    generic = Hook("~/config", "include", refuse_if=[r"^[ \t]*include[ \t]*="])
+    with pytest.raises(HookConflict) as raised:
+        plan_insertion(b"include = x\n", generic, str)
+    assert "conflicts with hue's include line" in str(raised.value)
+    assert "[ \\t]" not in str(raised.value) and "refuse_if" not in str(raised.value)
+
+
 def test_alacritty_import_in_another_table_is_not_a_conflict():
     _, hook = bundled("alacritty")
     output, _ = place(b'[example]\nimport = ["other.toml"]\n', hook)

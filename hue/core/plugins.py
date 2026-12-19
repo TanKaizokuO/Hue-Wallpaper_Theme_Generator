@@ -52,6 +52,7 @@ class Hook:
     comment_end: str = ""
     place: list[HookPlace] = field(default_factory=list)
     refuse_if: list[str] = field(default_factory=list)
+    refuse_message: str = ""
     warn_if: list[HookWarning] = field(default_factory=list)
     requires: HookRequirement | None = None
 
@@ -186,6 +187,8 @@ def load_plugin(directory) -> Plugin:
                 _regex(rule.after, "hook.place.after")
                 _string(rule.line, "hook.place.line")
                 rule.line.format(output="output", output_abs="output_abs")
+            if not isinstance(hook.refuse_message, str):
+                raise ValueError("hook.refuse_message must be a string")
             for pattern in _strings(hook.refuse_if, "hook.refuse_if"):
                 _regex(pattern, "hook.refuse_if")
             for warn_rule in hook.warn_if:

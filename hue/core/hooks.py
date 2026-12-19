@@ -137,7 +137,13 @@ def plan_insertion(data: bytes, hook: Hook, line_for: Callable[[str], str]) -> I
     text, spans = _outside(data, hook)
     for pattern in hook.refuse_if:
         if re.search(pattern, text, re.MULTILINE):
-            raise HookConflict(f"hook conflict: target matches refuse_if pattern {pattern!r}")
+            raise HookConflict(
+                hook.refuse_message
+                or "the file already has a setting that conflicts with hue's include line, so "
+                "hue cannot add it without changing yours; edit that setting by hand, run "
+                "hue apply --only with the other apps, or add this app to disabled in "
+                "~/.config/hue/config.toml"
+            )
     warnings = [
         rule.message for rule in hook.warn_if if re.search(rule.pattern, text, re.MULTILINE)
     ]
