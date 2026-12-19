@@ -157,3 +157,34 @@ def test_invalid_arguments_and_version(capsys):
         cli.main(["--version"])
     assert exc.value.code == 0
     assert "hue " in capsys.readouterr().out
+
+
+def test_generate_dark_then_light_keeps_both_themes(tmp_path, capsys, allow_mutation):
+    image = tmp_path / "sunset.png"
+    Image.new("RGB", (16, 16), "#c88050").save(image)
+    assert cli.main(["generate", str(image)]) == 0
+    assert capsys.readouterr().out.strip() == "sunset"
+    dark = (paths.themes_dir() / "sunset" / "theme.json").read_bytes()
+    assert cli.main(["generate", str(image), "--mode", "light"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.strip() == "sunset-light"
+    assert "kept saved dark theme 'sunset'" in captured.err
+    assert (paths.themes_dir() / "sunset" / "theme.json").read_bytes() == dark
+    assert palette.load_theme("sunset-light").mode == "light"
+    # Repeating a generation changes nothing and says nothing.
+    assert cli.main(["generate", str(image), "--mode", "light"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.strip() == "sunset-light" and captured.err == ""
+    assert palette.list_themes() == ["sunset", "sunset-light"]
+
+
+def test_generate_with_an_explicit_name_replaces_but_says_so(tmp_path, capsys, allow_mutation):
+    image = tmp_path / "sunset.png"
+    Image.new("RGB", (16, 16), "#c88050").save(image)
+    assert cli.main(["generate", str(image), "--name", "Mine"]) == 0
+    capsys.readouterr()
+    assert cli.main(["generate", str(image), "--name", "Mine", "--mode", "light"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out.strip() == "mine"
+    assert "replaced the saved dark theme 'mine'" in captured.err
+    assert palette.load_theme("mine").mode == "light"

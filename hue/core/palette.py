@@ -6,7 +6,7 @@ import json
 import os
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import paths
@@ -182,6 +182,37 @@ def save_theme(theme: Theme) -> str:
         if temp_name and os.path.exists(temp_name):
             os.unlink(temp_name)
     return theme.slug
+
+
+def _saved(slug: str) -> Theme | None:
+    try:
+        return load_theme(paths.themes_dir() / slug)
+    except ThemeError:
+        return None
+
+
+def distinct_theme(theme: Theme, explicit_name: bool = False) -> tuple[Theme, str | None]:
+    """Keep saving a theme from silently replacing a different saved one of the same name.
+
+    A generated (not explicitly named) theme whose name is taken by a saved theme in the other
+    mode gets its mode appended, so dark then light from one image keep both. Otherwise a
+    differing saved theme is still replaced, but the returned note says so. The note is None when
+    nothing is replaced.
+    """
+    saved = _saved(theme.slug)
+    if saved is None or saved.to_dict() == theme.to_dict():
+        return theme, None
+    if not explicit_name and saved.mode != theme.mode:
+        renamed = replace(theme, name=f"{theme.name} {theme.mode.title()}")
+        other = _saved(renamed.slug)
+        if other is not None and other.to_dict() == renamed.to_dict():
+            return renamed, None
+        if other is None:
+            return renamed, (
+                f"kept saved {saved.mode} theme {theme.slug!r}; "
+                f"saved this {theme.mode} theme as {renamed.slug!r}"
+            )
+    return theme, f"replaced the saved {saved.mode} theme {theme.slug!r}"
 
 
 def load_theme(ref: str | Path) -> Theme:

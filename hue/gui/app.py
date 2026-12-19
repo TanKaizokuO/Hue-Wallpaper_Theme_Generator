@@ -87,7 +87,16 @@ class HueApplication(Adw.Application):
     def save(self):
         if self.theme:
             theme = palette.Theme.from_dict(self.theme.to_dict())
-            self.work(lambda: palette.save_theme(theme), lambda slug: self.toast(f"Saved {slug}"))
+
+            def save():
+                distinct, note = palette.distinct_theme(theme, explicit_name=False)
+                return palette.save_theme(distinct), note
+
+            def saved(outcome):
+                slug, note = outcome
+                self.toast(f"Saved {slug}" + (f" ({note})" if note else ""))
+
+            self.work(save, saved)
 
     def show_apply(self):
         if self.theme:

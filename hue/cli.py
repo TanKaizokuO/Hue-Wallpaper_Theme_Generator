@@ -112,7 +112,11 @@ def main(argv: list[str] | None = None) -> int:
             theme = extract.extract(
                 args.image, mode=args.mode, name=args.name, vibrancy=args.vibrancy
             )
-            print(palette.save_theme(theme))
+            theme, note = palette.distinct_theme(theme, explicit_name=args.name is not None)
+            slug = palette.save_theme(theme)
+            if note:
+                print(f"hue: note: {note}", file=sys.stderr)
+            print(slug)
         elif args.command == "preview":
             _preview(palette.load_theme(args.theme))
         elif args.command == "apply":
