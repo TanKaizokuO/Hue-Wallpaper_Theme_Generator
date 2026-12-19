@@ -177,9 +177,6 @@ def test_hook_format_and_markers(tmp_path, fake_home):
     hook.comment, hook.comment_end = "/*", "*/"
     assert plugin.begin_marker(hook) == "/* >>> hue >>> */"
     assert plugin.end_marker(hook) == "/* <<< hue <<< */"
-    assert plugin.preview_path is None
-    (plugin.root / "preview.svg").write_text("<svg/>")
-    assert plugin.preview_path == plugin.root / "preview.svg"
 
 
 def test_config_defaults_round_trip_and_filter():

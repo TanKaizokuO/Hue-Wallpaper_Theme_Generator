@@ -1,6 +1,6 @@
 # Authoring hue plugins
 
-A plugin describes detection, one generated output, optional config hooks and a reload action. Bundled plugins live in `hue/plugins/<id>/`; install personal plugins in `$XDG_DATA_HOME/hue/plugins/<id>/` (default `~/.local/share/hue/plugins/<id>/`). A user plugin with the same ID overrides the bundled plugin. Each directory contains `manifest.toml` and `template.j2`; `preview.svg` is optional.
+A plugin describes detection, one generated output, optional config hooks and a reload action. Bundled plugins live in `hue/plugins/<id>/`; install personal plugins in `$XDG_DATA_HOME/hue/plugins/<id>/` (default `~/.local/share/hue/plugins/<id>/`). A user plugin with the same ID overrides the bundled plugin. Each directory contains `manifest.toml` and `template.j2`;
 
 ## Worked example: kitty
 
@@ -89,7 +89,7 @@ Use a single `[hook]` table, multiple `[[hook]]` tables for multiple targets sha
 | `place` | Optional ordered array of `{after, line}` rules; first matching regex inserts its line immediately after the matched header's line, overriding `position` and `line`. |
 | `refuse_if` | Optional array of regexes; any match refuses apply before files are written. |
 | `warn_if` | Optional array of `{pattern, message}` rules; matching messages appear in the apply result. |
-| `requires` | Optional `{command, min_version, message}` table; a known older version refuses apply with `message`. |
+| `requires` | Optional `{command, min_version, message, strict}` table; a known older version skips the plugin with `message`. `strict` (default `false`) also treats a version that cannot be established as too old. |
 
 For example, `comment = "/*"` and `comment_end = "*/"` produce `/* >>> hue >>> */` and `/* <<< hue <<< */`. For multiple hook targets:
 
@@ -131,9 +131,9 @@ min_version = "1.9"
 message = "example 1.9 or newer is required for includes."
 ```
 
-Requirements run during preflight, including dry-run, with a five-second timeout. The minimum is a dotted numeric version; reported versions are compared numerically (`1.10` is newer than `1.9`). A missing/failed command or unparseable version permits apply but emits a warning. A detected older version aborts before any config or generated output is written.
+Requirements run during preflight, including dry-run, with a five-second timeout. The minimum is a dotted numeric version; reported versions are compared numerically (`1.10` is newer than `1.9`). A missing/failed command or unparseable version permits apply but emits a warning, unless the requirement is `strict = true`, where it counts as too old. A plugin with a detected older version is skipped: its config and generated output are not written, a `skipped` result carrying `message` is reported, and other plugins are still applied. `hue apply --only` naming only skipped plugins aborts with nothing written; naming some exits 4.
 
-Bundled Alacritty inserts `import` directly after an existing `[general]` header, otherwise prepends `general.import`; existing user imports are conflicts. Foot and mako includes follow global settings before the first section. Foot's local `[colors]`, `[colors-dark]` and `[colors-light]` sections, and Alacritty's local `[colors...]` tables, still override imported colours and produce warnings. Mako includes require mako 1.9 or newer.
+Bundled Alacritty inserts `import` directly after an existing `[general]` header, otherwise prepends `general.import`; existing user imports are conflicts. Foot and mako includes follow global settings before the first section. Foot's local `[colors]`, `[colors-dark]` and `[colors-light]` sections, and Alacritty's local `[colors...]` tables, still override imported colours and produce warnings. Mako includes require mako 1.9 or newer (mako 1.8 has no `--version`, so the bundled requirement is `strict`).
 
 ### `[reload]`
 

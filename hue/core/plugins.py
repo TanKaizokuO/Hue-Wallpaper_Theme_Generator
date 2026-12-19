@@ -86,11 +86,6 @@ class Plugin:
     def template_path(self) -> Path:
         return self.root / "template.j2"
 
-    @property
-    def preview_path(self) -> Path | None:
-        path = self.root / "preview.svg"
-        return path if path.is_file() else None
-
     def hook_target(self, hook: Hook) -> Path:
         return paths.expand(hook.target)
 
