@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,7 @@ name = "hue-theme"
 version = "0.1.0"
 description = "Turn a wallpaper into a colour theme and apply it to your Linux apps, with live reload and clean undo."
 readme = "README.md"
-license = { text = "GPL-3.0-or-later" }
+license = "GPL-3.0-or-later"
 requires-python = ">=3.11"
 dependencies = [
     "jinja2>=3.1",
@@ -16,7 +16,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pytest-cov>=5"]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
+]
 
 [project.scripts]
 hue = "hue.cli:main"
@@ -37,3 +42,24 @@ addopts = "-q"
 [tool.coverage.run]
 source = ["hue"]
 omit = ["hue/gui/*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["build"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"hue/gui/app.py" = ["E402"]  # gi.require_version must precede the gi.repository imports
+
+[tool.mypy]
+python_version = "3.11"
+files = ["hue"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+[[tool.mypy.overrides]]
+module = ["gi", "gi.*", "materialyoucolor", "materialyoucolor.*"]
+ignore_missing_imports = true

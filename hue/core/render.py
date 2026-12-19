@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
@@ -44,9 +45,9 @@ def make_env(search_path: Path) -> Environment:
 
 
 def context(theme: Theme) -> dict:
-    colors = {key: theme.colors[key] for key in COLOR_KEYS}
+    colors: dict[str, Any] = {key: theme.colors[key] for key in COLOR_KEYS}
     colors["ansi"] = theme.ansi
-    result = {
+    result: dict[str, Any] = {
         "name": theme.name,
         "mode": theme.mode,
         "wallpaper": theme.wallpaper,

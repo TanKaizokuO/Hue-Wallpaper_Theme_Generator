@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from pathlib import Path
 import re
 import shutil
-
-try:
-    import tomllib
-except ImportError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from hue.core import paths
 
@@ -194,9 +190,9 @@ def load_plugin(directory) -> Plugin:
                 rule.line.format(output="output", output_abs="output_abs")
             for pattern in _strings(hook.refuse_if, "hook.refuse_if"):
                 _regex(pattern, "hook.refuse_if")
-            for rule in hook.warn_if:
-                _regex(rule.pattern, "hook.warn_if.pattern")
-                _string(rule.message, "hook.warn_if.message")
+            for warn_rule in hook.warn_if:
+                _regex(warn_rule.pattern, "hook.warn_if.pattern")
+                _string(warn_rule.message, "hook.warn_if.message")
             hooks.append(hook)
         reload = Reload(**data.get("reload", {}))
         if reload.strategy not in ("signal", "command", "restart", "none"):

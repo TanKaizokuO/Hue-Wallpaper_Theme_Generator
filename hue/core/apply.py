@@ -13,21 +13,21 @@ before first-touch backups or application writes, including in dry-run mode.
 from __future__ import annotations
 
 import base64
-from concurrent.futures import ThreadPoolExecutor
-from copy import deepcopy
-from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
 import difflib
 import json
 import os
-from pathlib import Path
 import shlex
 import signal
 import stat
 import subprocess
 import tempfile
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
-from typing import Callable
 
 from hue.core import paths
 from hue.core.config import Config, enabled, load_config
@@ -373,7 +373,7 @@ def _reload_all(plugins: list[Plugin], results: list[PluginResult], runner: Runn
         return
     with ThreadPoolExecutor(max_workers=min(32, len(plugins))) as pool:
         futures = [pool.submit(reload_plugin, plugin, runner) for plugin in plugins]
-        for result, future in zip(results, futures):
+        for result, future in zip(results, futures, strict=True):
             ok, message = future.result()
             result.status = "ok" if ok else "reload_failed"
             result.message = "; ".join(part for part in (result.message, message) if part)
@@ -398,7 +398,7 @@ def _journal(
     index = len(entries)
     previous = entries[-1].get("cursor", index - 1) if entries else None
     entry = {
-        "time": datetime.now(timezone.utc).isoformat(),
+        "time": datetime.now(UTC).isoformat(),
         "theme": theme.slug,
         "theme_dict": theme.to_dict(),
         "plugins": [plugin.id for plugin in plugins],
@@ -438,9 +438,9 @@ def _plan_hook(plugin: Plugin, hook, records: dict, timestamp: str) -> _HookPlan
     if not exists and not hook.create_if_missing:
         return None
     before = target.read_bytes() if target.exists() else b""
-    record = records.get(key)
-    first_touch = record is None
-    if first_touch:
+    existing = records.get(key)
+    first_touch = existing is None
+    if existing is None:
         backup = _managed(paths.backups_dir() / plugin.id / timestamp / f"{len(records)}.bak")
         record = {
             "target": key,
@@ -452,8 +452,10 @@ def _plan_hook(plugin: Plugin, hook, records: dict, timestamp: str) -> _HookPlan
             "original_link": os.readlink(target) if target.is_symlink() else None,
         }
         records[key] = record
-    elif record["mode"] != hook.mode:
-        raise ApplyAborted(f"hook mode changed for {target}; restore the plugin first")
+    else:
+        record = existing
+        if record["mode"] != hook.mode:
+            raise ApplyAborted(f"hook mode changed for {target}; restore the plugin first")
     if hook.mode == "replace":
         desired = plugin.output_path.absolute()
         changed = not target.is_symlink() or target.readlink() != desired
@@ -560,13 +562,13 @@ def _apply(
         _managed(path)
     restore_ids = list(restore_ids or [])
     changes, restored_reload, restored_results = _plan_restore(state, restore_ids)
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
     plans: dict[str, list[_HookPlan]] = {}
     outputs: dict[str, bytes] = {}
     warnings: dict[str, list[str]] = {}
     differences = []
     owners = {target: id for id, record in state["plugins"].items() for target in record["targets"]}
-    output_owners = {}
+    output_owners: dict[Path, set[str]] = {}
     for id, stored in state["plugins"].items():
         output_owners.setdefault(Path(stored["output"]).resolve(), set()).add(id)
     # Every render and every path/marker check completes before any persistent write.

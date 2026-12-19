@@ -1,8 +1,8 @@
 """Declarative hook placement and command requirements, without filesystem writes."""
 
-from dataclasses import replace
 import subprocess
 import tomllib
+from dataclasses import replace
 
 import pytest
 
@@ -219,7 +219,10 @@ def test_matching_ignores_existing_hue_blocks_and_preserves_byte_offsets():
         refuse_if=[r"conflict"],
         warn_if=[HookWarning(r"warning", "should not appear")],
     )
-    data = b"# >>> hue >>>\nanchor\nconflict\nwarning\n[hidden]\n# <<< hue <<<\n# caf\xc3\xa9\n[visible]\n"
+    data = (
+        b"# >>> hue >>>\nanchor\nconflict\nwarning\n[hidden]\n# <<< hue <<<\n"
+        b"# caf\xc3\xa9\n[visible]\n"
+    )
     insertion = plan_insertion(data, hook, str)
     assert insertion.offset == data.index(b"[visible]")
     assert insertion.line == "fallback"

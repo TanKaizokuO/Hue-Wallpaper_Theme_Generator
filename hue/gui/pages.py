@@ -5,6 +5,7 @@ from pathlib import Path
 from gi.repository import Adw, Gdk, Gio, Gtk
 
 from hue.core import apply, config, palette, paths, plugins
+
 from .preview import Preview
 
 
@@ -218,9 +219,8 @@ class EditorPage(Gtk.Box):
                 return
             if self.app.theme is not theme:
                 return
-            color = "#{:02x}{:02x}{:02x}".format(
-                round(value.red * 255), round(value.green * 255), round(value.blue * 255)
-            )
+            red, green, blue = (round(part * 255) for part in (value.red, value.green, value.blue))
+            color = f"#{red:02x}{green:02x}{blue:02x}"
             if key is not None:
                 theme.colors[key] = color
             else:

@@ -10,7 +10,8 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from hue.core import apply, config, extract, palette
-from .pages import HomePage, EditorPage, SettingsWindow, ApplyWindow
+
+from .pages import ApplyWindow, EditorPage, HomePage, SettingsWindow
 
 
 class HueApplication(Adw.Application):

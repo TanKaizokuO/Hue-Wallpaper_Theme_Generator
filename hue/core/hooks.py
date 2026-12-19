@@ -13,10 +13,10 @@ runs real commands.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
 import subprocess
-from typing import Callable
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from hue.core.plugins import Hook, PluginError
 
@@ -104,7 +104,7 @@ def _outside(data: bytes, hook: Hook) -> tuple[str, list[tuple[int, int]]]:
     suffix = f" {hook.comment_end}" if hook.comment_end else ""
     begin = f"{hook.comment} >>> hue >>>{suffix}"
     end = f"{hook.comment} <<< hue <<<{suffix}"
-    spans = []
+    spans: list[tuple[int, int]] = []
     start = None
     offset = 0
     for line in text.splitlines(keepends=True):

@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
 import os
 import tempfile
-
-try:
-    import tomllib
-except ImportError:  # Python 3.10
-    import tomli as tomllib
+import tomllib
+from dataclasses import dataclass, field
 
 from hue.core import paths
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from typing import NoReturn
 
 from hue import __version__
 from hue.core import apply as apply_core
@@ -12,7 +13,7 @@ from hue.core import config, extract, palette, plugins, render
 
 
 class _Parser(argparse.ArgumentParser):
-    def error(self, message: str) -> None:
+    def error(self, message: str) -> NoReturn:
         raise ValueError(message)
 
 
@@ -64,9 +65,8 @@ def _preview(theme: palette.Theme) -> None:
     print("\nPair                             Ratio  Required  Result")
     for check in palette.contrast_report(theme):
         pair = f"{check.fg} / {check.bg}"
-        print(
-            f"{pair:<32} {check.ratio:>5.2f}  {check.required:>8.2f}  {'PASS' if check.ok else 'FAIL'}"
-        )
+        verdict = "PASS" if check.ok else "FAIL"
+        print(f"{pair:<32} {check.ratio:>5.2f}  {check.required:>8.2f}  {verdict}")
 
 
 def _list(kind: str) -> None:

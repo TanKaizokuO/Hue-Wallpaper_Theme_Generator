@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from PIL import Image, UnidentifiedImageError
 
@@ -37,8 +38,8 @@ def _material_seed(image: Image.Image) -> str:
 
 def _fallback_seed(image: Image.Image) -> str:
     quantized = image.quantize(colors=16, method=Image.Quantize.MEDIANCUT, kmeans=3)
-    counts = quantized.getcolors()
-    palette = quantized.getpalette()
+    counts: list[tuple[int, Any]] = quantized.getcolors() or []
+    palette = quantized.getpalette() or [0, 0, 0]
     _, index = max(counts, key=lambda item: (item[0], -item[1]))
     return rgb_to_hex(*palette[index * 3 : index * 3 + 3])
 
@@ -47,9 +48,7 @@ def seed_color(image: str | Path) -> str:
     _, thumbnail = _open_image(image)
     try:
         return _material_seed(thumbnail)
-    except ImportError:
-        pass
-    except Exception:
+    except Exception:  # materialyoucolor missing or failing: use the Pillow fallback
         pass
     return _fallback_seed(thumbnail)
 
@@ -57,9 +56,9 @@ def seed_color(image: str | Path) -> str:
 def _material_roles(seed: str, mode: str, vibrancy: str) -> dict[str, str]:
     from materialyoucolor.hct.hct import Hct
     from materialyoucolor.palettes.tonal_palette import TonalPalette
+    from materialyoucolor.scheme.scheme_neutral import SchemeNeutral
     from materialyoucolor.scheme.scheme_tonal_spot import SchemeTonalSpot
     from materialyoucolor.scheme.scheme_vibrant import SchemeVibrant
-    from materialyoucolor.scheme.scheme_neutral import SchemeNeutral
 
     scheme_class = {"material": SchemeTonalSpot, "vivid": SchemeVibrant, "muted": SchemeNeutral}[
         vibrancy
@@ -110,8 +109,8 @@ def _fallback_roles(seed: str, mode: str, vibrancy: str) -> dict[str, str]:
         vibrancy
     ]
 
-    def color(s, l):
-        return from_hsl(hue, s, l)
+    def color(s, lightness):
+        return from_hsl(hue, s, lightness)
 
     if mode == "dark":
         return {
@@ -172,10 +171,7 @@ def extract(
     try:
         seed = _material_seed(thumbnail)
         colors = _material_roles(seed, mode, vibrancy)
-    except ImportError:
-        seed = _fallback_seed(thumbnail)
-        colors = _fallback_roles(seed, mode, vibrancy)
-    except Exception:
+    except Exception:  # materialyoucolor missing or failing: use the Pillow fallback
         seed = _fallback_seed(thumbnail)
         colors = _fallback_roles(seed, mode, vibrancy)
     return enforce_contrast(
