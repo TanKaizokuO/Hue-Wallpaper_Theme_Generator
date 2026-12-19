@@ -1,6 +1,6 @@
 # Authoring hue plugins
 
-A plugin describes detection, one generated output, optional config hooks and a reload action. Bundled plugins live in `hue/plugins/<id>/`; install personal plugins in `$XDG_DATA_HOME/hue/plugins/<id>/` (default `~/.local/share/hue/plugins/<id>/`). A user plugin with the same ID overrides the bundled plugin. Each directory contains `manifest.toml` and `template.j2`;
+A plugin describes detection, one generated output, optional config hooks and a reload action. Bundled plugins live in `hue/plugins/<id>/`; install personal plugins in `$XDG_DATA_HOME/hue/plugins/<id>/` (default `~/.local/share/hue/plugins/<id>/`). A user plugin with the same ID overrides the bundled plugin. Each directory contains `manifest.toml` and `template.j2`.
 
 ## Worked example: kitty
 
@@ -117,6 +117,7 @@ target = "$XDG_CONFIG_HOME/example/config"
 line = "include={output}"
 position = "before_section"
 refuse_if = ['^[ \t]*include[ \t]*=']
+refuse_message = "your config already has an include= line; remove it or hue cannot add its own."
 
 [[hook.place]]
 after = '^[ \t]*\[general\][ \t]*$'
@@ -130,6 +131,7 @@ message = "your [colors] section overrides hue's colours"
 command = "example --version"
 min_version = "1.9"
 message = "example 1.9 or newer is required for includes."
+strict = false   # true: a version that cannot be established also skips the plugin
 ```
 
 Requirements run during preflight, including dry-run, with a five-second timeout. The minimum is a dotted numeric version; reported versions are compared numerically (`1.10` is newer than `1.9`). A missing/failed command or unparseable version permits apply but emits a warning, unless the requirement is `strict = true`, where it counts as too old. A plugin with a detected older version is skipped: its config and generated output are not written, a `skipped` result carrying `message` is reported, and other plugins are still applied. `hue apply --only` naming only skipped plugins aborts with nothing written; naming some exits 4.
