@@ -82,7 +82,6 @@ hue fills the gap: **detect → hook → reload → undo**, on any distro, with 
 plugins/kitty/
   manifest.toml
   template.j2
-  preview.svg        # optional, for the GUI preview
 ```
 
 ```toml
@@ -179,7 +178,7 @@ plugins/          bundled; users add more in ~/.local/share/hue/plugins/
 tests/
 ```
 
-- Python ≥ 3.11 and PyGObject. Dependencies: `jinja2`, `pillow`, `materialyoucolor`, `tomli` (on 3.10 only).
+- Python ≥ 3.11 and PyGObject. Dependencies: `jinja2`, `pillow`, `materialyoucolor`.
 - Paths follow XDG strictly. Config lives in `~/.config/hue/config.toml`.
 - Development: a `.venv` in the repo with `--system-site-packages` (for PyGObject).
 
@@ -188,7 +187,6 @@ tests/
 | Channel | Priority |
 |---|---|
 | `.deb` (Mint/Ubuntu/Debian), built in CI | v0.1 |
-| AUR `hue-theme` / `hue-theme-git` | v0.1 |
 | pipx (CLI; GUI if system PyGObject is present) | v0.1 |
 | Fedora COPR | v0.2 |
 | Flatpak | Deferred: the sandbox blocks `~/.config` writes and host reloads (would need `flatpak-spawn --host`) |
@@ -201,7 +199,7 @@ tests/
 - [ ] `hue restore` leaves every touched file byte-identical to the original (tested with a fixture `$HOME`).
 - [ ] Applying the same theme twice produces an empty diff.
 - [ ] The GUI completes wallpaper → edit → apply → undo without errors.
-- [ ] Installs from the `.deb` on Linux Mint 22 and from the AUR.
+- [ ] Installs from the `.deb` on Linux Mint 22.
 - [ ] The README has a demo GIF and a plugin-authoring guide.
 - [ ] Core test coverage ≥ 80%; every plugin has a golden-file render test.
 
@@ -215,7 +213,7 @@ tests/
 
 | Risk / question | Mitigation / decision needed |
 |---|---|
-| Name clash: "hue" is widely used (Philips Hue CLIs, PyPI) | Check PyPI, Debian and AUR availability. The package may need to be `hue-theme` with the binary still `hue`. |
+| Name clash: "hue" is widely used (Philips Hue CLIs, PyPI) | Check PyPI and Debian availability. The package may need to be `hue-theme` with the binary still `hue`. |
 | Apps without an include mechanism | `replace` mode plus backup plus warning, and a per-plugin `hook.mode` field. |
 | libadwaita ignores most custom CSS | Document it as "accent + surfaces only". Don't promise full GTK4 restyling. |
 | Reload signals differ by version (waybar example in §6) | Per-plugin `strategy` with a fallback, and `hue doctor` to test it. |
