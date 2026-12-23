@@ -65,6 +65,19 @@ python3 -m venv --system-site-packages .venv
 
 `--system-site-packages` lets the environment see PyGObject, which `hue-gui` needs. The command-line tool does not need it. Install PyGObject (with its Cairo bindings), GTK 4.10 or newer and libadwaita 1.4 or newer with your package manager before creating the environment if you want the GUI.
 
+**With pipx.** pipx installs `hue` into `~/.local/bin`; run `pipx ensurepath` once if that directory is not on your PATH.
+
+```sh
+pipx install .    # in a checkout
+hue --version
+```
+
+For the GUI as well, install the system packages described above and let the pipx environment see them by using the system Python:
+
+```sh
+pipx install --python /usr/bin/python3 --system-site-packages .
+```
+
 ## Usage
 
 Themes are saved as `theme.json` files. Wherever a command takes a `THEME`, you can give a saved theme's name (its slug), a theme directory, or the path to a `theme.json`.
