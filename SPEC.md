@@ -202,7 +202,7 @@ tests/
 ## 11. MVP (v0.1) acceptance criteria
 
 - [x] `hue generate` on 20 sample wallpapers: every palette passes the §5 contrast floor. *Evidence (2026-12-19): 41 images, dark and light, three vibrancy presets each (246 themes), every contrast check passed.*
-- [ ] On a fresh Sway + kitty + waybar + mako + GTK setup, `hue apply` recolours all of them without a logout. *Partly shown: a live Sway session took sway, waybar, kitty and foot without a logout and restored byte for byte. Not shown: mako (the installed 1.8 cannot take hue's include, so hue skips it) and GTK (not applied live).*
+- [ ] On a fresh Sway + kitty + waybar + mako + GTK setup, `hue apply` recolours Sway, kitty, waybar and mako without a logout; GTK apps take hue's colours when restarted, also without a logout (libadwaita apps take the accent and surfaces only). *Partly shown: a live Sway session took sway, waybar, kitty and foot without a logout and restored byte for byte. Not shown: mako (the installed 1.8 cannot take hue's include, so hue skips it) and GTK (not applied live).*
 - [ ] Same on Hyprland. *Not shown: no Hyprland session was available; the plugin is covered by unit and golden tests only.*
 - [x] `hue restore` leaves every touched file byte-identical to the original (tested with a fixture `$HOME`). *Evidence: `tests/test_e2e.py` applies every bundled plugin and restores byte for byte; a live apply and restore on a real Sway session also left all watched files and symlinks identical.*
 - [x] Applying the same theme twice produces an empty diff. *Evidence: a `--dry-run` after an apply printed no diff, and checksums were unchanged after a second apply (see docs/demo.md and the idempotence tests).*
@@ -213,7 +213,7 @@ tests/
 
 ## 12. Roadmap
 
-- **v0.2:** tmux, btop, yazi, starship, VS Code (a generated local theme extension, plus Open VSX compatibility), rofi, swaync, niri, `hue doctor`, COPR.
+- **v0.2:** tmux, btop, yazi, starship, VS Code (a generated local theme extension, plus Open VSX compatibility), rofi, swaync, niri, COPR.
 - **v0.3:** community plugin index, theme import/export (including Aether and pywal formats), a wallpaper-change trigger.
 - **v0.4:** desktop accent colours: KDE, Cinnamon, GNOME `accent-color`.
 
