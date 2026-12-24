@@ -103,12 +103,15 @@ class HueApplication(Adw.Application):
             ApplyWindow(self).present()
 
     def undo(self):
-        self.work(
-            apply.undo,
-            lambda result: self.toast(
-                "Undo complete" if result.exit_code == 0 else "Undo completed with reload failures"
-            ),
-        )
+        def done(result):
+            restored = result.theme is None
+            if result.exit_code == 0:
+                self.toast("Original look restored" if restored else "Undo complete")
+            else:
+                outcome = "Original look restored" if restored else "Undo completed"
+                self.toast(f"{outcome} with reload failures")
+
+        self.work(apply.undo, done)
 
 
 def main():

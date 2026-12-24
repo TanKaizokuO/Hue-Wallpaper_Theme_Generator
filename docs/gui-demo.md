@@ -21,6 +21,8 @@ Checksums of the four configs and hue's four generated files:
 
 **The first apply cannot be undone this way.** In a home that hue had never themed, pressing **Undo** after the first apply showed `no previous theme to apply` and left the theme in place. **Settings → Restore my original look** then returned all four configs byte for byte.
 
+This behaviour changed after the run: undoing the first apply now restores your original files.
+
 The Undo button is on a toast that disappears after a few seconds; resting the pointer on it keeps it open.
 
 ## Installing the `.deb`
