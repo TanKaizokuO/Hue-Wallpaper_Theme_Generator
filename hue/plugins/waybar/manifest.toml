@@ -20,5 +20,6 @@ comment_end = "*/"
 [reload]
 strategy = "signal"
 command = "pkill -USR2 -x waybar"
-fallback = "pkill -x waybar; (swaymsg exec waybar || hyprctl dispatch exec waybar)"
+# The last form is for Hyprland with a Lua config, where dispatch takes Lua.
+fallback = '''pkill -x waybar; (swaymsg exec waybar || hyprctl dispatch exec waybar || hyprctl dispatch 'hl.dsp.exec_cmd("waybar")')'''
 process = "waybar"

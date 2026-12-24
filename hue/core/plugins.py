@@ -36,8 +36,8 @@ class HookWarning:
 @dataclass
 class HookRequirement:
     command: str
-    min_version: str
-    message: str
+    min_version: str = ""  # empty: exit status 0 means supported, anything else too old
+    message: str = ""
     strict: bool = False
 
 
@@ -168,8 +168,10 @@ def load_plugin(directory) -> Plugin:
                 _string(hook.requires.message, "hook.requires.message")
                 if type(hook.requires.strict) is not bool:
                     raise ValueError("hook.requires.strict must be a boolean")
-                version = _string(hook.requires.min_version, "hook.requires.min_version")
-                if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
+                version = hook.requires.min_version
+                if not isinstance(version, str):
+                    raise ValueError("hook.requires.min_version must be a string")
+                if version and not re.fullmatch(r"[0-9]+(?:\.[0-9]+)+", version):
                     raise ValueError("hook.requires.min_version must be a dotted numeric version")
             _string(hook.target, "hook.target")
             _string(hook.line, "hook.line")

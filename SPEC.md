@@ -116,9 +116,9 @@ note     = "Running windows recolour immediately."
   # <<< hue <<<
   ```
 - Apps with no include mechanism use `hook.mode = "replace"`. hue then backs up the original file and symlinks it. This is allowed only with a visible warning in the UI.
-- **Reload pitfall, waybar:** `SIGUSR2` reloads CSS but does not reliably apply config or module changes. hue only touches waybar's CSS, so `signal` is the default, with `restart` (`pkill -x waybar; swaymsg exec waybar` / `hyprctl dispatch exec waybar`) as the fallback.
+- **Reload pitfall, waybar:** `SIGUSR2` reloads CSS but does not reliably apply config or module changes. hue only touches waybar's CSS, so `signal` is the default, with `restart` (`pkill -x waybar; swaymsg exec waybar` / `hyprctl dispatch exec waybar`, or `hl.dsp.exec_cmd` with a Lua config) as the fallback.
 
-**v0.1 plugin set:** kitty, alacritty, foot, gtk (3+4), waybar, sway, hyprland, mako.
+**v0.1 plugin set:** kitty, alacritty, foot, gtk (3+4), waybar, sway, hyprland, mako. Added since: hyprland-lua.
 
 ## 7. Apply and undo
 
@@ -155,7 +155,10 @@ hue doctor   [--reload]                                # detection, version requ
 Exit codes: 0 ok · 1 user error · 2 partial apply (some reloads failed) · 3 aborted, nothing changed · 4 `--only` named a skipped plugin and the rest were applied.
 
 ### Behaviour changes since v0.1.0
-- **Version requirements.** A hook may declare `requires` (`command`, `min_version`, `message`, `strict`). During apply and dry-run hue runs the command; a plugin whose app is too old is skipped, with its config and output untouched and a `skipped` result carrying the message. `strict = true` also skips when the version cannot be established. Bundled mako requires 1.9 (strict, because 1.8 has no `--version`). `--only` naming only skipped plugins exits 3 with nothing written; naming some exits 4 after applying the rest. `hue doctor` prints a `requirement:` line.
+- **Version requirements.** A hook may declare `requires` (`command`, `min_version`, `message`, `strict`). During apply and dry-run hue runs the command; a plugin whose app is too old is skipped, with its config and output untouched and a `skipped` result carrying the message. `strict = true` also skips when the version cannot be established. A `requires` without `min_version` is a capability probe: exit status 0 means supported. Bundled mako uses one, because `include=` needs 1.10 and no mako release has `--version`. `--only` naming only skipped plugins exits 3 with nothing written; naming some exits 4 after applying the rest. `hue doctor` prints a `requirement:` line.
+- **Hyprland Lua config.** Hyprland 0.57 no longer reads `hyprland.conf`, so a second bundled plugin, `hyprland-lua`, hooks `hyprland.lua` with `dofile()`. Each of the two is detected by its config file.
+- **Nothing hooked.** When none of a plugin's hook targets exists and hue may not create them, the result says so instead of a bare `ok`.
+- **GTK and Waybar rules.** Stock GTK 3/4 themes ignore the named colours, so the GTK output also sets the main widgets of windows that are not libadwaita's. Waybar rules carry a doubled id so that they outrank its stock `style.css`.
 - **Conflicts in words.** A hook's `refuse_if` match is reported with its `refuse_message` (a generic sentence if unset), never the raw regex.
 - **Dark and light of one image.** Generating the other mode of an image whose theme is saved keeps both and saves the new one as `<name>-light` or `<name>-dark`.
 - **Line endings.** CRLF files keep CRLF in hue's marker lines, and a `before_section` include goes above the section's leading comments.
@@ -202,14 +205,14 @@ tests/
 ## 11. MVP (v0.1) acceptance criteria
 
 - [x] `hue generate` on 20 sample wallpapers: every palette passes the §5 contrast floor. *Evidence (2026-12-19): 41 images, dark and light, three vibrancy presets each (246 themes), every contrast check passed.*
-- [ ] On a fresh Sway + kitty + waybar + mako + GTK setup, `hue apply` recolours Sway, kitty, waybar and mako without a logout; GTK apps take hue's colours when restarted, also without a logout (libadwaita apps take the accent and surfaces only). *Partly shown: a live Sway session took sway, waybar, kitty and foot without a logout and restored byte for byte. Not shown: mako (the installed 1.8 cannot take hue's include, so hue skips it) and GTK (not applied live).*
-- [ ] Same on Hyprland. *Not shown: no Hyprland session was available; the plugin is covered by unit and golden tests only.*
+- [x] On a fresh Sway + kitty + waybar + mako + GTK setup, `hue apply` recolours Sway, kitty, waybar and mako without a logout; GTK apps take hue's colours when restarted, also without a logout (libadwaita apps take the accent and surfaces only). *Evidence (2026-12-24): a headless Sway 1.12 session in an Arch Linux container, with screenshots, pixel samples, unchanged process IDs and a byte-identical restore; see [docs/compositor-acceptance.md](docs/compositor-acceptance.md). Not a physical desktop. Earlier, a live Sway desktop took sway, waybar, kitty and foot.*
+- [x] Same on Hyprland. *Evidence (2026-12-24): the same run on Hyprland 0.57.2 with its Lua config, nested in a headless compositor in a container; see [docs/compositor-acceptance.md](docs/compositor-acceptance.md). `hyprland.conf` on Hyprland 0.56 and older was not run.*
 - [x] `hue restore` leaves every touched file byte-identical to the original (tested with a fixture `$HOME`). *Evidence: `tests/test_e2e.py` applies every bundled plugin and restores byte for byte; a live apply and restore on a real Sway session also left all watched files and symlinks identical.*
 - [x] Applying the same theme twice produces an empty diff. *Evidence: a `--dry-run` after an apply printed no diff, and checksums were unchanged after a second apply (see docs/demo.md and the idempotence tests).*
 - [x] The GUI completes wallpaper → edit → apply → undo without errors. *Evidence (2026-12-24, Linux Mint 22 container, virtual display): a recorded run driven by X input chose a wallpaper, changed the accent colour, applied and undid with no traceback or GTK warning; configs and generated files were byte-identical to before the apply. Undo needs an earlier apply (§7): the run started with one, and after a first-ever apply the Undo button reports `no previous theme to apply` (Settings → Restore returned the originals). See docs/gui-demo.md.*
 - [x] Installs from the `.deb` on Linux Mint 22. *Evidence (2026-12-24): in a Linux Mint 22 container, not a desktop install, `apt` installed the `.deb` with its dependencies; a non-root user ran the CLI through apply and restore, `hue-gui` opened on a virtual display, and `apt remove` was clean. See docs/gui-demo.md.*
 - [x] The README has a demo GIF and a plugin-authoring guide. *Evidence: `docs/demo.gif`, `docs/demo.md` and `docs/plugin-authoring.md` are linked from the README.*
-- [x] Core test coverage ≥ 80%; every plugin has a golden-file render test. *Evidence: see the coverage figure in the pull request; `tests/test_golden.py` renders all eight bundled plugins.*
+- [x] Core test coverage ≥ 80%; every plugin has a golden-file render test. *Evidence: see the coverage figure in the pull request; `tests/test_golden.py` renders all nine bundled plugins.*
 
 ## 12. Roadmap
 

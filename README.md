@@ -14,7 +14,7 @@ A recorded GUI run that also edits a colour and undoes the apply, and the `.deb`
 
 ## What it looks like
 
-This is a real run in a throwaway home directory containing sample configs for Sway, Waybar, kitty, foot and mako, with the reload commands stubbed out. The full session, including every other command, is in [docs/demo.md](docs/demo.md).
+This is a real run in a throwaway home directory containing sample configs for Sway, Waybar, kitty, foot and mako, with the reload commands stubbed out. The full session, including every other command, is in [docs/demo.md](docs/demo.md). hue 0.1.1 recorded it; later versions correctly name mako 1.10 as the minimum.
 
 ```text
 $ hue generate ~/Pictures/Wallpapers/red-mountain.jpg
@@ -104,7 +104,7 @@ hue --version
 
 - `--only sway,kitty` limits the run to the plugin IDs you name. An unknown ID is an error. A plugin listed in `disabled` in `config.toml` is never applied, even if you name it.
 - `--dry-run` prints a diff of every file that would change and writes nothing and reloads nothing. It does run the version checks described next.
-- Some apps are too old for the line hue adds to their config. In that case hue skips that plugin, leaves its config untouched and prints `skipped` with the reason. Today this applies to mako older than 1.9, and to mako versions that cannot report a version at all (mako 1.8 has no `--version`). If you name only skipped plugins with `--only`, the command stops with exit code 3 and changes nothing. If you name some skipped plugins and some that work, hue applies the working ones and exits 4.
+- Some apps are too old for the line hue adds to their config. In that case hue skips that plugin, leaves its config untouched and prints `skipped` with the reason. Today this applies to mako older than 1.10, which hue recognises by asking mako's config parser, because no mako release has a `--version` option. If you name only skipped plugins with `--only`, the command stops with exit code 3 and changes nothing. If you name some skipped plugins and some that work, hue applies the working ones and exits 4.
 - Applying the same theme twice changes nothing.
 
 **`hue undo`** steps back through hue's apply history. Each plugin goes back to the theme it had before the latest apply, and a plugin that the latest apply themed for the first time goes back to your original file. Run it again to go back one more apply. When there is nothing earlier to go back to, it exits 1 with `no previous theme to apply`.
@@ -136,11 +136,12 @@ Set `HUE_NO_RELOAD=1` to skip every reload, for example when you only want to in
 | kitty | `include` line at the end of `kitty.conf` | `SIGUSR1` to kitty; running windows recolour |
 | Alacritty | `general.import` entry in `alacritty.toml` | Alacritty reloads its config by itself when `live_config_reload` is on |
 | foot | `include=` line before the first section | None; open a new window. A `[colors]` section in your own `foot.ini` still wins, and hue warns |
-| GTK 3 and GTK 4 | `@import` at the top of `gtk.css` | None; restart the apps. libadwaita takes the accent colour and surfaces only |
-| Waybar | `@import` at the top of `style.css` | `SIGUSR2`, with a restart as fallback |
+| GTK 3 and GTK 4 | `@import` at the top of `gtk.css` | None; restart the apps. libadwaita takes the accent colour and surfaces only. Plain GTK apps get the main widgets recoloured, not a full theme |
+| Waybar | `@import` at the top of `style.css`; recolours the bar and the active workspace button | `SIGUSR2`, with a restart as fallback |
 | Sway | `include` line at the end of the config | `swaymsg reload` |
-| Hyprland | `source =` line at the end of `hyprland.conf` | `hyprctl reload` |
-| mako | `include=` line before the first section | `makoctl reload`; needs mako 1.9 or newer |
+| Hyprland (`hyprland-lua`) | `dofile()` line at the end of `hyprland.lua` (Hyprland 0.55 and newer) | `hyprctl reload` |
+| Hyprland (`hyprland`) | `source =` line at the end of `hyprland.conf` (Hyprland 0.56 and older) | `hyprctl reload` |
+| mako | `include=` line before the first section | `makoctl reload`; needs mako 1.10 or newer |
 
 ## What hue changes, and what undo does
 
@@ -209,11 +210,10 @@ image -> extract -> palette -> render (Jinja2 templates) -> apply -> reload
 
 ## Limitations
 
-- **Hyprland** is covered only by fixture and golden-file tests. It has never been run on a real Hyprland session.
-- **Alacritty and GTK** are also covered by those tests only. The plugins confirmed on a live desktop are sway, waybar, kitty and foot (one apply and restore on a Sway session, with every config byte-identical afterwards).
-- **mako** needs 1.9 or newer for `include=`. Ubuntu 24.04 and Linux Mint 22 ship 1.8, so hue skips mako there.
+- **What has been run for real.** sway, waybar, kitty and foot on a live Sway desktop. sway, waybar, kitty, mako, GTK and Hyprland's Lua config in headless Sway and Hyprland sessions in an Arch Linux container with no monitor or real input devices ([evidence](docs/compositor-acceptance.md)). **Alacritty** and the older **`hyprland.conf`** plugin are covered by fixture and golden-file tests only.
+- **mako** needs 1.10 or newer for `include=`. Ubuntu 24.04 and Linux Mint 22 ship 1.8, so hue skips mako there.
 - **libadwaita** apps take the accent colour and surfaces only; hue cannot restyle them fully. GTK apps must be restarted to pick up changes.
-- **Your own styles can win.** foot's `[colors]` section and Alacritty's `[colors]` tables override hue's colours (hue warns). For Waybar, hue's import comes first, so rules in your own stylesheet that set the same properties win.
+- **Your own styles can win.** foot's `[colors]` section and Alacritty's `[colors]` tables override hue's colours (hue warns). For Waybar, hue outranks your `window#waybar` background and text colour and the active workspace button. Module colours in your stylesheet, such as the coloured blocks in Waybar's stock `style.css`, stay as they are; use hue's `@hue_accent`-style colour names there if you want them to follow the theme.
 - **Symlinks** that lead outside your home directory are refused, with exit code 1.
 - **Reloads are broad.** `swaymsg reload` reloads the whole Sway config, and kitty's signal reloads every running kitty window. `hue doctor --reload` does the same for real.
 - **The GUI** needs GTK 4.10 or newer and libadwaita 1.4 or newer (Ubuntu 24.04 and Linux Mint 22, Debian 13, Fedora 39, current Arch). Debian 12 is too old for it; the command-line tool works there. The GUI is covered by smoke tests and a [recorded wallpaper-to-undo run](docs/gui-demo.md), both under a virtual display.

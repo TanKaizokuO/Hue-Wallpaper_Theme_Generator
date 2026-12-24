@@ -25,3 +25,47 @@
 @define-color theme_selected_fg_color {{ accent_fg }};
 @define-color theme_base_color {{ surface }};
 @define-color theme_text_color {{ foreground }};
+
+/* The stock GTK 3 and GTK 4 themes ignore the named colours above, so plain GTK
+   windows get the basics set directly. libadwaita windows (a dialog-host child, or
+   the messagedialog class) use the named colours themselves and are left alone. */
+{% set w = "window:not(.messagedialog) > :not(dialog-host)" -%}
+window.background { background-color: @window_bg_color; color: @window_fg_color; }
+.titlebar { background: @headerbar_bg_color; color: @headerbar_fg_color; border-color: @borders; }
+menu, menubar, popover.background, popover > contents { background-color: @popover_bg_color; color: @popover_fg_color; }
+{{ w }} entry,
+{{ w }} spinbutton,
+{{ w }} textview text,
+{{ w }} .view,
+{{ w }} list,
+{{ w }} notebook > stack { background-color: @view_bg_color; color: @view_fg_color; border-color: @borders; }
+{{ w }} notebook > header { background-color: @headerbar_bg_color; border-color: @borders; }
+{{ w }} button,
+{{ w }} check,
+{{ w }} radio { background: @popover_bg_color; color: @window_fg_color; border-color: @borders; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
+{{ w }} trough,
+{{ w }} levelbar block.empty { background: @popover_bg_color; color: @window_fg_color; border-color: @borders; }
+{{ w }} frame > border,
+{{ w }} scrolledwindow { border-color: @borders; }
+{{ w }} tab { color: @window_fg_color; }
+{{ w }} notebook > header tab:checked { box-shadow: inset 0 -3px @accent_bg_color; }
+{{ w }} button:disabled,
+{{ w }} entry:disabled { color: alpha(@window_fg_color, 0.5); }
+{{ w }} button.flat:not(:hover):not(:checked) { background: transparent; }
+{{ w }} button:hover { background: mix(@popover_bg_color, @window_fg_color, 0.1); }
+{{ w }} button:checked,
+{{ w }} button.suggested-action,
+{{ w }} check:checked,
+{{ w }} radio:checked,
+{{ w }} check:indeterminate,
+{{ w }} radio:indeterminate,
+{{ w }} switch:checked,
+{{ w }} highlight,
+{{ w }} progress,
+{{ w }} levelbar block.filled,
+{{ w }} selection,
+{{ w }} row:selected,
+{{ w }} .view:selected { background: @accent_bg_color; color: @accent_fg_color; border-color: @accent_bg_color; }
+{{ w }} link,
+{{ w }} button.link,
+{{ w }} button.link label { background: transparent; color: @accent_color; border-color: transparent; }

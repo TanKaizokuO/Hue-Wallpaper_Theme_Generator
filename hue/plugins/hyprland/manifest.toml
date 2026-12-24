@@ -3,7 +3,6 @@ name = "Hyprland"
 tier = 2
 
 [detect]
-binaries = ["Hyprland", "hyprctl"]
 configs = ["$XDG_CONFIG_HOME/hypr/hyprland.conf"]
 
 [output]

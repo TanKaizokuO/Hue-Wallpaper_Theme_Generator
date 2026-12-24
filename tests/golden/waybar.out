@@ -10,13 +10,15 @@
 @define-color hue_warning #f5c56b;
 @define-color hue_success #7fd18b;
 
-window#waybar {
+/* The import must come first in style.css, so the ids are doubled to outrank the
+   same rules in the stylesheet below it (Waybar's stock style.css sets them all). */
+window#waybar#waybar {
     background: @hue_background;
     color: @hue_foreground;
 }
 
-#workspaces button.focused,
-#workspaces button.active {
+#workspaces#workspaces button.focused,
+#workspaces#workspaces button.active {
     background: @hue_accent;
     color: @hue_accent_fg;
 }

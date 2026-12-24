@@ -25,3 +25,46 @@
 @define-color theme_selected_fg_color #0b1220;
 @define-color theme_base_color #1d2027;
 @define-color theme_text_color #e6e8ee;
+
+/* The stock GTK 3 and GTK 4 themes ignore the named colours above, so plain GTK
+   windows get the basics set directly. libadwaita windows (a dialog-host child, or
+   the messagedialog class) use the named colours themselves and are left alone. */
+window.background { background-color: @window_bg_color; color: @window_fg_color; }
+.titlebar { background: @headerbar_bg_color; color: @headerbar_fg_color; border-color: @borders; }
+menu, menubar, popover.background, popover > contents { background-color: @popover_bg_color; color: @popover_fg_color; }
+window:not(.messagedialog) > :not(dialog-host) entry,
+window:not(.messagedialog) > :not(dialog-host) spinbutton,
+window:not(.messagedialog) > :not(dialog-host) textview text,
+window:not(.messagedialog) > :not(dialog-host) .view,
+window:not(.messagedialog) > :not(dialog-host) list,
+window:not(.messagedialog) > :not(dialog-host) notebook > stack { background-color: @view_bg_color; color: @view_fg_color; border-color: @borders; }
+window:not(.messagedialog) > :not(dialog-host) notebook > header { background-color: @headerbar_bg_color; border-color: @borders; }
+window:not(.messagedialog) > :not(dialog-host) button,
+window:not(.messagedialog) > :not(dialog-host) check,
+window:not(.messagedialog) > :not(dialog-host) radio { background: @popover_bg_color; color: @window_fg_color; border-color: @borders; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
+window:not(.messagedialog) > :not(dialog-host) trough,
+window:not(.messagedialog) > :not(dialog-host) levelbar block.empty { background: @popover_bg_color; color: @window_fg_color; border-color: @borders; }
+window:not(.messagedialog) > :not(dialog-host) frame > border,
+window:not(.messagedialog) > :not(dialog-host) scrolledwindow { border-color: @borders; }
+window:not(.messagedialog) > :not(dialog-host) tab { color: @window_fg_color; }
+window:not(.messagedialog) > :not(dialog-host) notebook > header tab:checked { box-shadow: inset 0 -3px @accent_bg_color; }
+window:not(.messagedialog) > :not(dialog-host) button:disabled,
+window:not(.messagedialog) > :not(dialog-host) entry:disabled { color: alpha(@window_fg_color, 0.5); }
+window:not(.messagedialog) > :not(dialog-host) button.flat:not(:hover):not(:checked) { background: transparent; }
+window:not(.messagedialog) > :not(dialog-host) button:hover { background: mix(@popover_bg_color, @window_fg_color, 0.1); }
+window:not(.messagedialog) > :not(dialog-host) button:checked,
+window:not(.messagedialog) > :not(dialog-host) button.suggested-action,
+window:not(.messagedialog) > :not(dialog-host) check:checked,
+window:not(.messagedialog) > :not(dialog-host) radio:checked,
+window:not(.messagedialog) > :not(dialog-host) check:indeterminate,
+window:not(.messagedialog) > :not(dialog-host) radio:indeterminate,
+window:not(.messagedialog) > :not(dialog-host) switch:checked,
+window:not(.messagedialog) > :not(dialog-host) highlight,
+window:not(.messagedialog) > :not(dialog-host) progress,
+window:not(.messagedialog) > :not(dialog-host) levelbar block.filled,
+window:not(.messagedialog) > :not(dialog-host) selection,
+window:not(.messagedialog) > :not(dialog-host) row:selected,
+window:not(.messagedialog) > :not(dialog-host) .view:selected { background: @accent_bg_color; color: @accent_fg_color; border-color: @accent_bg_color; }
+window:not(.messagedialog) > :not(dialog-host) link,
+window:not(.messagedialog) > :not(dialog-host) button.link,
+window:not(.messagedialog) > :not(dialog-host) button.link label { background: transparent; color: @accent_color; border-color: transparent; }

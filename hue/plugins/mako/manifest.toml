@@ -16,11 +16,11 @@ position = "before_section"
 create_if_missing = true
 
 [hook.requires]
-command = "mako --version"
-min_version = "1.9"
-# mako before 1.9 has no --version, so a failing check means too old.
-strict = true
-message = "mako 1.9 or newer is required for include=; upgrade mako, or add \"mako\" to disabled in ~/.config/hue/config.toml to stop seeing this."
+# No mako release has a --version option, so ask its parser instead. The second
+# line is always invalid, so mako exits before it starts; mako 1.10 and newer get
+# past include= and complain about that line, older ones complain about include=.
+command = "printf 'include=/dev/null\\nhue-probe=1\\n' | mako -c /dev/stdin 2>&1 | grep -q hue-probe"
+message = "mako 1.10 or newer is required for include=; upgrade mako, or add \"mako\" to disabled in ~/.config/hue/config.toml to stop seeing this."
 
 [reload]
 strategy = "command"

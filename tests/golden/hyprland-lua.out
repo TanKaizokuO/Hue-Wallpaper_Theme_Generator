@@ -1,0 +1,19 @@
+hl.config({
+    general = {
+        col = {
+            active_border = "rgb(6fa8ff)",
+            inactive_border = "rgb(3a3f4b)",
+        },
+    },
+    group = {
+        col = {
+            border_active = "rgb(6fa8ff)",
+            border_inactive = "rgb(3a3f4b)",
+            border_locked_active = "rgb(f5c56b)",
+            border_locked_inactive = "rgb(9aa0ad)",
+        },
+    },
+    misc = {
+        background_color = "rgb(14161b)",
+    },
+})
