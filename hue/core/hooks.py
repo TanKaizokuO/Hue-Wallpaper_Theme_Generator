@@ -204,6 +204,8 @@ def check_requirement(hook: Hook, runner: Callable[[str, float], tuple[int, str]
     is inconclusive: it permits apply with a visible warning, unless the
     requirement is strict (the app only prints a version from the supported
     release on), where an unestablished version counts as unsupported.
+    Without a min_version the command is a capability probe: exit status 0 means
+    supported and any other outcome means unsupported.
     """
     requirement = hook.requires
     if requirement is None:
@@ -222,7 +224,13 @@ def check_requirement(hook: Hook, runner: Callable[[str, float], tuple[int, str]
     try:
         code, output = runner(requirement.command, 5.0)
     except (OSError, subprocess.TimeoutExpired):
+        if not requirement.min_version:
+            raise HookConflict(requirement.message) from None
         return inconclusive()
+    if not requirement.min_version:
+        if code != 0:
+            raise HookConflict(requirement.message)
+        return None
     if code != 0:
         return inconclusive()
     match = re.search(r"(?<![\w.])v?([0-9]+(?:\.[0-9]+)+)(?![\d.])", output)

@@ -1,0 +1,20 @@
+{% macro rgb(key) %}"rgb({{ colors[key] | strip_hash }})"{% endmacro -%}
+hl.config({
+    general = {
+        col = {
+            active_border = {{ rgb("accent") }},
+            inactive_border = {{ rgb("border") }},
+        },
+    },
+    group = {
+        col = {
+            border_active = {{ rgb("accent") }},
+            border_inactive = {{ rgb("border") }},
+            border_locked_active = {{ rgb("warning") }},
+            border_locked_inactive = {{ rgb("muted") }},
+        },
+    },
+    misc = {
+        background_color = {{ rgb("background") }},
+    },
+})

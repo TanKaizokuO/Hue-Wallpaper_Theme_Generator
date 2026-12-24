@@ -9,6 +9,8 @@ import pytest
 from hue.core import apply as engine
 from hue.core import paths
 from hue.core.config import Config
+from hue.core.plugins import load_plugin
+from hue.core.render import render
 
 HOME_FILES = {
     # Plain, with an existing [general] table and an unrelated section.
@@ -24,6 +26,7 @@ HOME_FILES = {
     ".config/hypr/hyprland.conf": (
         b"monitor=,preferred,auto,1\nsource = ~/.config/hypr/binds.conf\n"
     ),
+    ".config/hypr/hyprland.lua": b"hl.config({ general = { border_size = 2 } })\n",
     ".config/hypr/binds.conf": b"bind = SUPER, Q, killactive\n",
     # No trailing newline.
     ".config/kitty/kitty.conf": b"font_size 11\nbackground_opacity 0.9",
@@ -72,18 +75,29 @@ def snapshot(home):
 
 
 def runner(command, timeout):
-    # Pretend mako is new enough; nothing else is ever executed.
-    return (0, "mako 1.9.0") if command == "mako --version" else (0, "")
+    # Every command succeeds, including mako's include= probe; nothing is executed.
+    return 0, ""
 
 
 def test_all_bundled_plugins_apply_and_restore_byte_for_byte(realistic_home, theme):
     original = snapshot(realistic_home)
     config = Config()
+    configured = engine.configured_plugins(config)
 
     dry = engine.apply(theme, dry_run=True, config=config, runner=runner)
     assert snapshot(realistic_home) == original
     ids = {r.id for r in dry.results}
-    assert ids == {"alacritty", "foot", "gtk", "hyprland", "kitty", "mako", "sway", "waybar"}
+    assert ids == {
+        "alacritty",
+        "foot",
+        "gtk",
+        "hyprland",
+        "hyprland-lua",
+        "kitty",
+        "mako",
+        "sway",
+        "waybar",
+    }
 
     result = engine.apply(theme, config=config, runner=runner)
     assert {r.id: r.status for r in result.results} == dict.fromkeys(ids, "ok")
@@ -91,9 +105,7 @@ def test_all_bundled_plugins_apply_and_restore_byte_for_byte(realistic_home, the
     applied = snapshot(realistic_home)
     assert applied != original
     for name in ids:
-        assert (
-            paths.out_dir() / next(p for p in os.listdir(paths.out_dir()) if p.startswith(name))
-        ).is_file()
+        assert configured[name].output_path.is_file(), name
 
     # The symlink survives and the hook is written into its referent.
     link = realistic_home / ".config/gtk-4.0/gtk.css"
@@ -128,14 +140,12 @@ def test_mako_is_skipped_but_everything_else_applies_and_restores(realistic_home
     original = snapshot(realistic_home)
 
     def old_mako(command, timeout):
-        return (
-            (1, "mako: unrecognized option '--version'") if command == "mako --version" else (0, "")
-        )
+        return (1, "") if "mako -c" in command else (0, "")
 
     result = engine.apply(theme, config=Config(), runner=old_mako)
     statuses = {r.id: r.status for r in result.results}
     assert statuses.pop("mako") == "skipped"
-    assert set(statuses.values()) == {"ok"} and len(statuses) == 7
+    assert set(statuses.values()) == {"ok"} and len(statuses) == 8
     assert (realistic_home / ".config/mako/config").read_bytes() == HOME_FILES[
         ".config/mako/config"
     ]
@@ -145,3 +155,18 @@ def test_mako_is_skipped_but_everything_else_applies_and_restores(realistic_home
     assert engine.undo(runner=old_mako).theme == theme.slug
     engine.restore(runner=old_mako)
     assert snapshot(realistic_home) == original
+
+
+def test_missing_hook_target_is_reported_instead_of_a_silent_ok(fake_home, theme, monkeypatch):
+    plugin = load_plugin(paths.bundled_plugins_dir() / "waybar")
+    monkeypatch.setattr(engine, "is_detected", lambda plugin: True)
+    result = engine.apply(theme, plugins={"waybar": plugin}, config=Config(), runner=runner)
+    assert "~/.config/waybar/style.css does not exist" in result.results[0].message
+    assert "nothing hooked" in result.results[0].message
+    engine.restore(runner=runner)
+
+
+def test_waybar_rules_outrank_the_same_selectors_in_a_users_stylesheet(theme):
+    css = render(load_plugin(paths.bundled_plugins_dir() / "waybar"), theme)
+    assert "window#waybar#waybar {" in css
+    assert "#workspaces#workspaces button.focused" in css

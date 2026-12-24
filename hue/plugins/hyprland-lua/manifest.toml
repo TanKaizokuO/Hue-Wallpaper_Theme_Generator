@@ -1,0 +1,22 @@
+id = "hyprland-lua"
+name = "Hyprland (Lua config)"
+tier = 2
+
+# Hyprland 0.55 added hyprland.lua and 0.57 stopped reading hyprland.conf.
+[detect]
+configs = ["$XDG_CONFIG_HOME/hypr/hyprland.lua"]
+
+[output]
+path = "$XDG_CONFIG_HOME/hue/out/hyprland.lua"
+
+[hook]
+target = "$XDG_CONFIG_HOME/hypr/hyprland.lua"
+line = 'dofile("{output_abs}")'
+position = "end"
+create_if_missing = false
+comment = "--"
+
+[reload]
+strategy = "command"
+command = "hyprctl reload"
+process = "Hyprland"

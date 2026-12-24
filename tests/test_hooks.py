@@ -16,10 +16,10 @@ def bundled(ident):
     return plugin, plugin.hooks[0]
 
 
-def lenient_mako():
-    """The bundled mako hook with the non-strict requirement behaviour of user plugins."""
-    _, hook = bundled("mako")
-    return replace(hook, requires=replace(hook.requires, strict=False))
+def versioned_hook(strict=False):
+    """A hook of an app that prints its version."""
+    requires = HookRequirement("app --version", "1.9", "app 1.9 or newer is required", strict)
+    return Hook("~/config", "include", requires=requires)
 
 
 def place(data, hook):
@@ -292,14 +292,14 @@ def test_legacy_positions_and_formatting_are_unchanged(position, offset):
 
 @pytest.mark.parametrize("output", ["mako version 1.8.0", "mako v1.0", "1.8.99"])
 def test_requirement_refuses_old_version(output):
-    _, hook = bundled("mako")
-    with pytest.raises(HookConflict, match="mako 1.9 or newer"):
+    hook = versioned_hook()
+    with pytest.raises(HookConflict, match="app 1.9 or newer"):
         check_requirement(hook, lambda command, timeout: (0, output))
 
 
 @pytest.mark.parametrize("output", ["mako version 1.9", "mako v1.9.0", "mako 1.10.2", "mako 2.0"])
 def test_requirement_accepts_supported_versions(output):
-    _, hook = bundled("mako")
+    hook = versioned_hook()
     calls = []
 
     def runner(command, timeout):
@@ -307,20 +307,20 @@ def test_requirement_accepts_supported_versions(output):
         return 0, output
 
     assert check_requirement(hook, runner) is None
-    assert calls == [("mako --version", 5.0)]
+    assert calls == [("app --version", 5.0)]
 
 
 @pytest.mark.parametrize("code,output", [(127, "not found"), (0, "unknown"), (1, "mako 1.8.0")])
 def test_requirement_warns_when_version_cannot_be_established(code, output):
-    hook = lenient_mako()
+    hook = versioned_hook()
     warning = check_requirement(hook, lambda command, timeout: (code, output))
     assert "could not verify" in warning
-    assert "mako --version" in warning
+    assert "app --version" in warning
 
 
 @pytest.mark.parametrize("error", [FileNotFoundError("mako"), subprocess.TimeoutExpired("mako", 5)])
 def test_requirement_warns_on_runner_failure(error):
-    hook = lenient_mako()
+    hook = versioned_hook()
 
     def runner(command, timeout):
         raise error
@@ -332,21 +332,62 @@ def test_requirement_warns_on_runner_failure(error):
     "code,output",
     [(127, "not found"), (0, "unknown"), (1, "mako: unrecognized option '--version'")],
 )
-def test_bundled_mako_requirement_is_strict(code, output):
-    _, hook = bundled("mako")
-    assert hook.requires.strict
-    with pytest.raises(HookConflict, match=r"mako 1\.9 or newer.*could not be established"):
+def test_strict_requirement_refuses_unestablished_version(code, output):
+    hook = versioned_hook(strict=True)
+    with pytest.raises(HookConflict, match=r"app 1\.9 or newer.*could not be established"):
         check_requirement(hook, lambda command, timeout: (code, output))
 
 
 @pytest.mark.parametrize("error", [FileNotFoundError("mako"), subprocess.TimeoutExpired("mako", 5)])
 def test_strict_requirement_treats_runner_failure_as_unsupported(error):
-    _, hook = bundled("mako")
+    hook = versioned_hook(strict=True)
 
     def runner(command, timeout):
         raise error
 
     with pytest.raises(HookConflict, match="could not be established"):
+        check_requirement(hook, runner)
+
+
+def fake_mako(tmp_path, monkeypatch, bad_line):
+    """A mako whose config parser stops at bad_line, printing what the real one prints."""
+    binary = tmp_path / "fake-bin" / "mako"
+    binary.parent.mkdir()
+    binary.write_text(
+        '#!/bin/sh\n[ "$1" = -c ] || exit 9\n'
+        f'line=$(sed -n {bad_line}p "$2")\n'
+        f"echo \"[stdin:{bad_line}] Failed to parse option '$line'\" >&2\nexit 1\n"
+    )
+    binary.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{binary.parent}:/usr/bin:/bin")
+
+
+def run_probe(command, timeout):
+    done = subprocess.run(["/bin/sh", "-c", command], capture_output=True, timeout=timeout)
+    return done.returncode, done.stdout.decode()
+
+
+def test_bundled_mako_probe_accepts_a_parser_that_knows_include(tmp_path, monkeypatch):
+    _, hook = bundled("mako")
+    fake_mako(tmp_path, monkeypatch, bad_line=2)
+    assert check_requirement(hook, run_probe) is None
+
+
+def test_bundled_mako_probe_refuses_a_parser_without_include(tmp_path, monkeypatch):
+    _, hook = bundled("mako")
+    fake_mako(tmp_path, monkeypatch, bad_line=1)
+    with pytest.raises(HookConflict, match=r"mako 1\.10 or newer"):
+        check_requirement(hook, run_probe)
+
+
+@pytest.mark.parametrize("error", [FileNotFoundError("mako"), subprocess.TimeoutExpired("mako", 5)])
+def test_probe_failure_counts_as_unsupported(error):
+    _, hook = bundled("mako")
+
+    def runner(command, timeout):
+        raise error
+
+    with pytest.raises(HookConflict, match=r"mako 1\.10 or newer"):
         check_requirement(hook, runner)
 
 

@@ -3,7 +3,7 @@ name = "GTK"
 tier = 1
 
 [detect]
-binaries = ["gtk4-demo", "gtk3-demo"]
+binaries = ["gtk-launch", "gtk4-launch", "gtk4-demo", "gtk3-demo"]
 configs = ["$XDG_CONFIG_HOME/gtk-3.0/gtk.css", "$XDG_CONFIG_HOME/gtk-4.0/gtk.css", "$XDG_CONFIG_HOME/gtk-3.0/settings.ini", "$XDG_CONFIG_HOME/gtk-4.0/settings.ini"]
 
 [output]

@@ -1,6 +1,6 @@
 # CLI demo
 
-A complete run of the command line, using real output. It ran in a throwaway home directory that held sample Sway, Waybar, kitty, foot and mako configs, with the reload commands (`pkill`, `swaymsg`) replaced by stubs, so no running program was touched. Home paths are shown as `~`. The wallpaper is `~/Pictures/Wallpapers/red-mountain.jpg`. hue 0.1.1 produced this output.
+A complete run of the command line, using real output. It ran in a throwaway home directory that held sample Sway, Waybar, kitty, foot and mako configs, with the reload commands (`pkill`, `swaymsg`) replaced by stubs, so no running program was touched. Home paths are shown as `~`. The wallpaper is `~/Pictures/Wallpapers/red-mountain.jpg`. hue 0.1.1 produced this output. Since then the mako check has changed: the minimum is 1.10, not 1.9, and hue no longer relies on `mako --version`, which no mako release has.
 
 The sandbox has an older mako (1.8), which cannot read the `include=` line hue writes, so hue skips mako and says so. The last line of the transcript is a checksum comparison of every watched config before the run and after `hue restore`: they match.
 

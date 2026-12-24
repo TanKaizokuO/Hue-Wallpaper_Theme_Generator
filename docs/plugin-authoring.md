@@ -90,7 +90,7 @@ Use a single `[hook]` table, multiple `[[hook]]` tables for multiple targets sha
 | `refuse_if` | Optional array of regexes; any match refuses apply before files are written. |
 | `refuse_message` | Optional sentence shown when `refuse_if` matches; a generic explanation is used when omitted. The regex itself is never printed. |
 | `warn_if` | Optional array of `{pattern, message}` rules; matching messages appear in the apply result. |
-| `requires` | Optional `{command, min_version, message, strict}` table; a known older version skips the plugin with `message`. `strict` (default `false`) also treats a version that cannot be established as too old. |
+| `requires` | Optional `{command, min_version, message, strict}` table; a known older version skips the plugin with `message`. `strict` (default `false`) also treats a version that cannot be established as too old. Without `min_version` the command is a capability probe: exit status 0 means supported, anything else skips the plugin. |
 
 For example, `comment = "/*"` and `comment_end = "*/"` produce `/* >>> hue >>> */` and `/* <<< hue <<< */`. For multiple hook targets:
 
@@ -136,7 +136,7 @@ strict = false   # true: a version that cannot be established also skips the plu
 
 Requirements run during preflight, including dry-run, with a five-second timeout. The minimum is a dotted numeric version; reported versions are compared numerically (`1.10` is newer than `1.9`). A missing/failed command or unparseable version permits apply but emits a warning, unless the requirement is `strict = true`, where it counts as too old. A plugin with a detected older version is skipped: its config and generated output are not written, a `skipped` result carrying `message` is reported, and other plugins are still applied. `hue apply --only` naming only skipped plugins aborts with nothing written; naming some exits 4.
 
-Bundled Alacritty inserts `import` directly after an existing `[general]` header, otherwise prepends `general.import`; existing user imports are conflicts. Foot and mako includes follow global settings before the first section. Foot's local `[colors]`, `[colors-dark]` and `[colors-light]` sections, and Alacritty's local `[colors...]` tables, still override imported colours and produce warnings. Mako includes require mako 1.9 or newer (mako 1.8 has no `--version`, so the bundled requirement is `strict`).
+Bundled Alacritty inserts `import` directly after an existing `[general]` header, otherwise prepends `general.import`; existing user imports are conflicts. Foot and mako includes follow global settings before the first section. Foot's local `[colors]`, `[colors-dark]` and `[colors-light]` sections, and Alacritty's local `[colors...]` tables, still override imported colours and produce warnings. Mako includes require mako 1.10 or newer. No mako release has a `--version` option, so the bundled requirement is a capability probe that feeds mako's parser a config it always rejects and checks which line it rejects.
 
 ### `[reload]`
 

@@ -49,6 +49,6 @@ This file records the gaps found when `main` (commit 85ba2eb, after the v0.1.0 t
 
 ## Still open
 
-- Hyprland is covered by fixture and golden tests only.
+- Hyprland's Lua config was run in a headless container session (see `docs/compositor-acceptance.md`); the older `hyprland.conf` plugin is covered by fixture and golden tests only.
 - The GUI's full flow (wallpaper, edit, apply, undo) has no recorded run, and the `.deb` has not been tried on Linux Mint 22.
 - The README and release notes should be revisited when a release is published.

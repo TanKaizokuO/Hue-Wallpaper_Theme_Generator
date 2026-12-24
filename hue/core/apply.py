@@ -682,6 +682,13 @@ def _apply(
                         )
                 else:
                     differences.append(_diff(plan.target, plan.before, plan.after))
+            if plugin.hooks and not plans[plugin.id]:
+                missing_targets = " and ".join(
+                    paths.contract(plugin.hook_target(hook)) for hook in plugin.hooks
+                )
+                warnings[plugin.id].append(
+                    f"nothing hooked, colours not applied: {missing_targets} does not exist"
+                )
     for plugin in selected:
         changes.append(_FileChange(plugin.output_path, content=outputs[plugin.id], managed=True))
         for plan in plans[plugin.id]:
