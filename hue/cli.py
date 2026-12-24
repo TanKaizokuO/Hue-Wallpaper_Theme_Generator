@@ -34,7 +34,7 @@ def _parser() -> argparse.ArgumentParser:
     apply.add_argument("theme")
     apply.add_argument("--only", help="comma-separated plugin ids")
     apply.add_argument("--dry-run", action="store_true")
-    commands.add_parser("undo", help="reapply the previous theme")
+    commands.add_parser("undo", help="go back to the previous theme or your original files")
     restore = commands.add_parser("restore", help="restore original configurations")
     restore.add_argument("plugins", nargs="*")
     listing = commands.add_parser("list", help="list themes or plugins")
@@ -137,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
             apply_core.ensure_safe()
             result = apply_core.undo()
             _results(result.results)
+            if result.theme is None:
+                print("Your original look is restored.")
             return result.exit_code
         elif args.command == "restore":
             apply_core.ensure_safe()

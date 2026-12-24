@@ -136,6 +136,14 @@ def test_all_bundled_plugins_apply_and_restore_byte_for_byte(realistic_home, the
     assert not list(paths.out_dir().glob("*"))
 
 
+def test_undoing_the_first_apply_returns_every_bundled_config(realistic_home, theme):
+    original = snapshot(realistic_home)
+    engine.apply(theme, config=Config(), runner=runner)
+    assert engine.undo(runner=runner).theme is None
+    assert snapshot(realistic_home) == original
+    assert not list(paths.out_dir().glob("*"))
+
+
 def test_mako_is_skipped_but_everything_else_applies_and_restores(realistic_home, theme):
     original = snapshot(realistic_home)
 

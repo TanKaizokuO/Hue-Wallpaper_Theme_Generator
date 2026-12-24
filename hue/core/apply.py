@@ -50,7 +50,7 @@ class PluginResult:
 
 @dataclass
 class ApplyResult:
-    theme: str
+    theme: str | None  # None: undo went back past the first apply, to the original files
     results: list[PluginResult]
     diff: str = ""
     dry_run: bool = False
@@ -69,7 +69,7 @@ class ApplyAborted(Exception):
 
 
 class NothingToUndo(Exception):
-    """There is no earlier theme in the current apply history."""
+    """The journal is empty or no theme is applied."""
 
 
 def ensure_safe() -> None:
@@ -392,7 +392,7 @@ def journal_entries() -> list[dict]:
 
 
 def _journal(
-    theme: Theme,
+    theme: Theme | None,
     plugins: list[Plugin],
     files: list[str],
     hooks: list[str],
@@ -404,15 +404,16 @@ def _journal(
     previous = entries[-1].get("cursor", index - 1) if entries else None
     entry = {
         "time": datetime.now(UTC).isoformat(),
-        "theme": theme.slug,
-        "theme_dict": theme.to_dict(),
+        "theme": theme.slug if theme else None,
+        "theme_dict": theme.to_dict() if theme else None,
         "plugins": [plugin.id for plugin in plugins],
         "files": files,
         "hooks_added": hooks,
         "plugin_themes": plugin_themes,
-        "action": "undo" if undo_target is not None else "apply",
+        "action": "apply" if theme and undo_target is None else "undo",
         "previous": previous,
-        "cursor": undo_target if undo_target is not None else index,
+        # A null cursor is the position before the first apply: the original files.
+        "cursor": None if theme is None else index if undo_target is None else undo_target,
     }
     path = _managed(paths.journal_path())
     _mkdir(path.parent)
@@ -564,7 +565,7 @@ def apply(
 
 
 def _apply(
-    theme: Theme,
+    theme: Theme | None,  # None only restores restore_ids; no plugins may be selected
     only=None,
     dry_run=False,
     plugins=None,
@@ -608,12 +609,14 @@ def _apply(
     state = deepcopy(previous_state)
     for path in (
         paths.out_dir(),
-        paths.themes_dir() / theme.slug / "theme.json",
         paths.hooks_state_path(),
         paths.journal_path(),
         paths.backups_dir(),
     ):
         _managed(path)
+    theme_file = None
+    if theme:
+        theme_file = _managed(paths.themes_dir() / theme.slug / "theme.json")
     restore_ids = list(restore_ids or [])
     changes, restored_reload, restored_results = _plan_restore(state, restore_ids)
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
@@ -640,6 +643,7 @@ def _apply(
                 raise ApplyAborted(f"plugins share output: {output}")
             output_owners.setdefault(canonical, set()).add(plugin.id)
             plugin_theme = Theme.from_dict(theme_overrides[plugin.id]) if theme_overrides else theme
+            assert plugin_theme  # only a run that selects no plugins has no theme
             try:
                 rendered = render(plugin, plugin_theme).encode()
             except RenderError as exc:
@@ -736,7 +740,7 @@ def _apply(
         for p in selected
     ]
     result = ApplyResult(
-        theme.slug,
+        theme.slug if theme else None,
         results + restored_results + skipped,
         "".join(differences),
         dry_run,
@@ -751,8 +755,7 @@ def _apply(
                 _write(
                     _managed(Path(plan.record["backup"])), plan.before, plan.record["permissions"]
                 )
-    theme_file = paths.themes_dir() / theme.slug / "theme.json"
-    if not theme_file.exists():
+    if theme and theme_file and not theme_file.exists():
         save_theme(theme)
     # The write-ahead record includes every output/target's pre-transaction bytes
     # and all first-touch restoration metadata, before any app file is changed.
@@ -928,15 +931,20 @@ def restore(
 
 
 def undo(runner: Runner | None = None) -> ApplyResult:
+    """Go back one apply; before the first one, put the original files back."""
     ensure_safe()
     _recover_pending()
     entries = journal_entries()
-    if len(entries) < 2:
-        raise NothingToUndo("no previous theme to apply")
+    applied = _state()["plugins"]
+    if not entries or not applied:
+        raise NothingToUndo("nothing to undo: hue has no applied theme")
     cursor = entries[-1].get("cursor", len(entries) - 1)
-    previous = entries[cursor].get("previous", cursor - 1 if cursor > 0 else None)
+    previous = None
+    if cursor is not None:
+        previous = entries[cursor].get("previous", cursor - 1 if cursor > 0 else None)
     if previous is None:
-        raise NothingToUndo("no previous theme to apply")
+        # Not restore(): going through _apply gives the write-ahead record and journal step.
+        return _apply(None, plugins={}, config=Config(), runner=runner, restore_ids=sorted(applied))
     entry = entries[previous]
     desired = entry.get("plugin_themes")
     if desired is None:
@@ -948,13 +956,11 @@ def undo(runner: Runner | None = None) -> ApplyResult:
             for id in old["plugins"]:
                 desired.setdefault(id, old["theme_dict"])
             history = old.get("previous", history - 1 if history > 0 else None)
-    introduced = set(_state()["plugins"]) - desired.keys()
-    result = _apply(
+    return _apply(
         Theme.from_dict(entry["theme_dict"]),
         only=list(desired),
         runner=runner,
         undo_target=previous,
         theme_overrides=desired,
-        restore_ids=sorted(introduced),
+        restore_ids=sorted(applied.keys() - desired.keys()),
     )
-    return result

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shlex
 import sys
 import time
@@ -212,8 +213,6 @@ def test_undo_walks_back_and_journals(theme, plugin_factory, monkeypatch):
     with pytest.raises(engine.NothingToUndo):
         engine.undo()
     apply_plugin(theme, plugin)
-    with pytest.raises(engine.NothingToUndo):
-        engine.undo()
     for name, color in (("Second", "#123456"), ("Third", "#abcdef")):
         apply_plugin(
             replace(theme, name=name, colors={**theme.colors, "background": color}), plugin
@@ -224,8 +223,85 @@ def test_undo_walks_back_and_journals(theme, plugin_factory, monkeypatch):
     assert plugin.output_path.read_text() == theme.colors["background"] + "\n"
     assert len(engine.journal_entries()) == 5
     assert engine.journal_entries()[-1]["theme_dict"] == theme.to_dict()
+    assert engine.undo().theme is None
+    assert not plugin.output_path.exists()
+    assert not plugin.hook_target(plugin.hooks[0]).exists()
     with pytest.raises(engine.NothingToUndo):
         engine.undo()
+    assert len(engine.journal_entries()) == 6
+
+
+@pytest.mark.parametrize("mode", ["include", "replace"])
+@pytest.mark.parametrize("original", [b"setting=yes", b"a\r\nb\r\n", b"raw=\xff\n"])
+def test_undoing_the_first_apply_restores_original_files(
+    theme, plugin_factory, fake_home, mode, original
+):
+    target = fake_home / "config"
+    target.write_bytes(original)
+    target.chmod(0o640)
+    plugin = plugin_factory(hooks=[Hook(str(target), "include {output}", mode=mode)])
+    apply_plugin(theme, plugin)
+    result = engine.undo()
+    assert result.theme is None
+    assert [(r.id, r.status) for r in result.results] == [(plugin.id, "ok")]
+    assert not target.is_symlink()
+    assert target.read_bytes() == original
+    assert target.stat().st_mode & 0o777 == 0o640
+    assert not plugin.output_path.exists()
+    with pytest.raises(engine.NothingToUndo):
+        engine.undo()
+    assert target.read_bytes() == original
+
+
+def test_undoing_the_first_apply_removes_a_created_config(theme, plugin_factory, fake_home):
+    target = fake_home / "new" / "nested" / "config"
+    plugin = plugin_factory(hooks=[Hook(str(target), "include {output}")])
+    apply_plugin(theme, plugin)
+    engine.undo()
+    assert not (fake_home / "new").exists()
+    assert not plugin.output_path.exists()
+
+
+def test_apply_after_undoing_to_originals_undoes_to_originals(
+    theme, plugin_factory, fake_home, monkeypatch
+):
+    target = fake_home / "config"
+    target.write_bytes(b"original")
+    plugin = plugin_factory(hooks=[Hook(str(target), "include {output}")])
+    monkeypatch.setattr(engine, "configured_plugins", lambda cfg: {plugin.id: plugin})
+    apply_plugin(theme, plugin)
+    engine.undo()
+    apply_plugin(replace(theme, name="Second"), plugin)
+    assert engine.undo().theme is None
+    assert target.read_bytes() == b"original"
+    assert not plugin.output_path.exists()
+
+
+def test_nothing_to_undo_after_restore(theme, plugin_factory, fake_home, monkeypatch):
+    target = fake_home / "config"
+    target.write_bytes(b"original")
+    plugin = plugin_factory(hooks=[Hook(str(target), "include {output}")])
+    monkeypatch.setattr(engine, "configured_plugins", lambda cfg: {plugin.id: plugin})
+    apply_plugin(theme, plugin)
+    apply_plugin(replace(theme, name="Second"), plugin)
+    engine.restore()
+    with pytest.raises(engine.NothingToUndo):
+        engine.undo()
+    assert target.read_bytes() == b"original"
+    assert not plugin.output_path.exists()
+
+
+def test_first_apply_from_an_older_journal_can_be_undone(theme, plugin_factory, fake_home):
+    target = fake_home / "config"
+    target.write_bytes(b"original")
+    plugin = plugin_factory(hooks=[Hook(str(target), "include {output}")])
+    apply_plugin(theme, plugin)
+    entry = engine.journal_entries()[0]
+    for key in ("cursor", "previous", "plugin_themes", "action"):
+        del entry[key]
+    paths.journal_path().write_text(json.dumps(entry) + "\n")
+    assert engine.undo().theme is None
+    assert target.read_bytes() == b"original"
 
 
 def test_resolution_filters_and_unknown_ids(theme, plugin_factory):
@@ -422,12 +498,18 @@ def test_failed_state_save_recovers_transaction(
         assert not created.exists()
         if not reapply:
             assert plugin.output_path.read_bytes() == b"previous output"
+    elif reapply:
+        # The interrupted apply is rolled back, then the one completed apply is undone.
+        assert engine.undo().theme is None
+        assert target.read_bytes() == b"original"
+        assert not created.exists() and not plugin.output_path.exists()
+        assert engine._state()["plugins"] == {}
     else:
         with pytest.raises(engine.NothingToUndo):
             engine.undo()
         assert (target.read_bytes(), plugin.output_path.read_bytes()) == before
         assert engine._state() == old_state
-        assert created.exists() == reapply
+        assert not created.exists()
     assert not paths.hooks_state_path().with_name("hooks.pending.json").exists()
 
 
@@ -872,8 +954,9 @@ def test_undo_render_failure_does_not_remove_introduced_plugins(
 
 @pytest.mark.parametrize("mode", ["include", "replace"])
 @pytest.mark.parametrize("created", [False, True])
+@pytest.mark.parametrize("first_apply", [False, True])
 def test_interrupted_undo_recovers_plugin_removals(
-    theme, plugin_factory, fake_home, monkeypatch, mode, created
+    theme, plugin_factory, fake_home, monkeypatch, mode, created, first_apply
 ):
     target = fake_home / "second.conf"
     if not created:
@@ -882,8 +965,12 @@ def test_interrupted_undo_recovers_plugin_removals(
     second = plugin_factory("second", hooks=[Hook(str(target), "include {output}", mode=mode)])
     plugins = {p.id: p for p in (first, second)}
     monkeypatch.setattr(engine, "configured_plugins", lambda cfg: plugins)
-    engine.apply(theme, only=[first.id], plugins=plugins, config=Config())
-    engine.apply(replace(theme, name="Later"), only=[second.id], plugins=plugins, config=Config())
+    if first_apply:
+        engine.apply(theme, plugins=plugins, config=Config())
+    else:
+        engine.apply(theme, only=[first.id], plugins=plugins, config=Config())
+        later = replace(theme, name="Later")
+        engine.apply(later, only=[second.id], plugins=plugins, config=Config())
     before = {p: p.read_bytes() for p in fake_home.rglob("*") if p.is_file()}
     before_paths = set(fake_home.rglob("*"))
     save = engine._json_write
@@ -908,6 +995,12 @@ def test_interrupted_undo_recovers_plugin_removals(
     assert set(fake_home.rglob("*")) == before_paths
     assert target.is_symlink() == (mode == "replace")
     assert set(engine._state()["plugins"]) == {first.id, second.id}
+    # The rolled-back undo left the history where it was, so it can be repeated.
+    engine.undo()
+    assert not second.output_path.exists()
+    assert target.exists() != created
+    assert created or target.read_bytes() == b"original"
+    assert first.output_path.exists() != first_apply
 
 
 @pytest.mark.parametrize(

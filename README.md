@@ -107,7 +107,7 @@ hue --version
 - Some apps are too old for the line hue adds to their config. In that case hue skips that plugin, leaves its config untouched and prints `skipped` with the reason. Today this applies to mako older than 1.10, which hue recognises by asking mako's config parser, because no mako release has a `--version` option. If you name only skipped plugins with `--only`, the command stops with exit code 3 and changes nothing. If you name some skipped plugins and some that work, hue applies the working ones and exits 4.
 - Applying the same theme twice changes nothing.
 
-**`hue undo`** steps back through hue's apply history. Each plugin goes back to the theme it had before the latest apply, and a plugin that the latest apply themed for the first time goes back to your original file. Run it again to go back one more apply. When there is nothing earlier to go back to, it exits 1 with `no previous theme to apply`.
+**`hue undo`** steps back through hue's apply history. Each plugin goes back to the theme it had before the latest apply, and a plugin that the latest apply themed for the first time goes back to your original file. Run it again to go back one more apply. Undoing your very first apply restores your original files. When no theme is applied any more (after that, or after `hue restore`), it exits 1 with `nothing to undo`.
 
 **`hue restore`** removes hue's hook blocks and generated files and puts back backed-up originals. Name plugins to restore only those; with no names it restores all of them. After `hue restore` your config files are byte-identical to what they were before hue first touched them (apart from anything you edited yourself in the meantime, which is kept).
 
@@ -115,7 +115,7 @@ hue --version
 
 **`hue doctor`** prints, for each plugin, whether it is detected, whether the installed app version is supported (a `requirement:` line appears when it is not, or cannot be checked), and the state of each hook target. With `--reload` it also runs each plugin's real reload command and reports the result, so it will reload your running apps.
 
-**`hue-gui`** opens the window: choose a wallpaper from your wallpaper folders or a file, switch light mode, choose vibrancy, edit colours, check contrast, save the theme, apply it to the apps you tick, and undo from the confirmation toast. Undo goes back to the previous theme, so after your very first apply use Settings to restore your original look. Settings lets you disable plugins, add wallpaper folders and restore your original look. If GTK 4 or libadwaita is missing, `hue-gui` prints one error line and exits 1.
+**`hue-gui`** opens the window: choose a wallpaper from your wallpaper folders or a file, switch light mode, choose vibrancy, edit colours, check contrast, save the theme, apply it to the apps you tick, and undo from the confirmation toast. Undo goes back to the previous theme; after your very first apply it restores your original look. Settings lets you disable plugins, add wallpaper folders and restore your original look. If GTK 4 or libadwaita is missing, `hue-gui` prints one error line and exits 1.
 
 **Exit codes**
 
@@ -219,7 +219,7 @@ image -> extract -> palette -> render (Jinja2 templates) -> apply -> reload
 - **The GUI** needs GTK 4.10 or newer and libadwaita 1.4 or newer (Ubuntu 24.04 and Linux Mint 22, Debian 13, Fedora 39, current Arch). Debian 12 is too old for it; the command-line tool works there. The GUI is covered by smoke tests and a [recorded wallpaper-to-undo run](docs/gui-demo.md), both under a virtual display.
 - **The `.deb`** has been installed and run in CI on Ubuntu and, by hand, in a [Linux Mint 22 container](docs/gui-demo.md), not on a Mint desktop. It uses the Pillow fallback described under Install.
 - **No Arch package.** The earlier AUR files were removed because they were never published or tested.
-- Only the eight apps in the table above are supported, and `hue undo` needs an earlier apply to go back to. There is no `hue` command to enable or disable plugins; edit `config.toml` or use the GUI.
+- Only the eight apps in the table above are supported. There is no `hue` command to enable or disable plugins; edit `config.toml` or use the GUI.
 
 ## Development
 
