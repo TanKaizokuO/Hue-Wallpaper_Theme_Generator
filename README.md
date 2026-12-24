@@ -10,6 +10,8 @@ Aether, pywal16, wallust, matugen and Gradience inspired this project. [Aether](
 
 ![hue: pick a wallpaper, review the generated palette and contrast, apply it to detected apps](docs/demo.gif)
 
+A recorded GUI run that also edits a colour and undoes the apply, and the `.deb` check on Linux Mint 22, are in [docs/gui-demo.md](docs/gui-demo.md).
+
 ## What it looks like
 
 This is a real run in a throwaway home directory containing sample configs for Sway, Waybar, kitty, foot and mako, with the reload commands stubbed out. The full session, including every other command, is in [docs/demo.md](docs/demo.md).
@@ -113,7 +115,7 @@ hue --version
 
 **`hue doctor`** prints, for each plugin, whether it is detected, whether the installed app version is supported (a `requirement:` line appears when it is not, or cannot be checked), and the state of each hook target. With `--reload` it also runs each plugin's real reload command and reports the result, so it will reload your running apps.
 
-**`hue-gui`** opens the window: choose a wallpaper from your wallpaper folders or a file, switch light mode, choose vibrancy, edit colours, check contrast, save the theme, apply it to the apps you tick, and undo from the confirmation toast. Settings lets you disable plugins, add wallpaper folders and restore your original look. If GTK 4 or libadwaita is missing, `hue-gui` prints one error line and exits 1.
+**`hue-gui`** opens the window: choose a wallpaper from your wallpaper folders or a file, switch light mode, choose vibrancy, edit colours, check contrast, save the theme, apply it to the apps you tick, and undo from the confirmation toast. Undo goes back to the previous theme, so after your very first apply use Settings to restore your original look. Settings lets you disable plugins, add wallpaper folders and restore your original look. If GTK 4 or libadwaita is missing, `hue-gui` prints one error line and exits 1.
 
 **Exit codes**
 
@@ -214,8 +216,8 @@ image -> extract -> palette -> render (Jinja2 templates) -> apply -> reload
 - **Your own styles can win.** foot's `[colors]` section and Alacritty's `[colors]` tables override hue's colours (hue warns). For Waybar, hue's import comes first, so rules in your own stylesheet that set the same properties win.
 - **Symlinks** that lead outside your home directory are refused, with exit code 1.
 - **Reloads are broad.** `swaymsg reload` reloads the whole Sway config, and kitty's signal reloads every running kitty window. `hue doctor --reload` does the same for real.
-- **The GUI** needs GTK 4.10 or newer and libadwaita 1.4 or newer (Ubuntu 24.04 and Linux Mint 22, Debian 13, Fedora 39, current Arch). Debian 12 is too old for it; the command-line tool works there. The GUI is covered by smoke tests under a virtual display, and its full wallpaper-to-undo flow has not been recorded.
-- **The `.deb`** has been installed and run only in CI on Ubuntu, not on Linux Mint. It uses the Pillow fallback described under Install.
+- **The GUI** needs GTK 4.10 or newer and libadwaita 1.4 or newer (Ubuntu 24.04 and Linux Mint 22, Debian 13, Fedora 39, current Arch). Debian 12 is too old for it; the command-line tool works there. The GUI is covered by smoke tests and a [recorded wallpaper-to-undo run](docs/gui-demo.md), both under a virtual display.
+- **The `.deb`** has been installed and run in CI on Ubuntu and, by hand, in a [Linux Mint 22 container](docs/gui-demo.md), not on a Mint desktop. It uses the Pillow fallback described under Install.
 - **No Arch package.** The earlier AUR files were removed because they were never published or tested.
 - Only the eight apps in the table above are supported, and `hue undo` needs an earlier apply to go back to. There is no `hue` command to enable or disable plugins; edit `config.toml` or use the GUI.
 
