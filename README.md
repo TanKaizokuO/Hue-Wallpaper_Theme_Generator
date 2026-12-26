@@ -252,3 +252,5 @@ Build the wheel and sdist with `python -m build` (install `build` first); the `.
 ## License
 
 GPL-3.0-or-later; see [LICENSE](LICENSE).
+
+More of my projects: [github.com/TanKaizokuO](https://github.com/TanKaizokuO)
